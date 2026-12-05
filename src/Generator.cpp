@@ -2,6 +2,7 @@
 #include "Generator.h"
 
 #include <cctype>
+#include <cstring>
 #include "NameFormat.h"
 #include "QualifiedName.h"
 
@@ -106,19 +107,42 @@ static bool matchSubstr(const std::string &str, size_t pos, const char *needle) 
     return !*needle;
 }
 
+// Identifiers declared by generated code in scopes where names of user types or enumerators may also appear
+static const char *const RESERVED_NAMES[] = {
+    // Members of generated parser / serializer classes
+    "Error", "NonRef",
+    "cur", "buffer", "json",
+    "skipWhitespace", "skipValue", "matchSymbol", "readHexQuad", "isAlphanumeric", "decodeHexDigit", "readSigned", "readUnsigned",
+    "writeEscaped", "writeSigned", "writeUnsigned",
+    // Local variables of generated parse / serialize functions
+    "value", "error", "prev", "i", "end", "key", "elem", "elems", "str", "doneKeys", "separatorCheck"
+};
+
+// Determines if the identifier starting at position i of name is reserved
+static bool isReservedName(const std::string &name, size_t i) {
+    const char *identifier = name.c_str()+i;
+    if (
+        (matchSubstr(name, i, UNNAMED_PREFIX) && identifier[sizeof(UNNAMED_PREFIX)-1] >= '0' && identifier[sizeof(UNNAMED_PREFIX)-1] <= '9') ||
+        (matchSubstr(name, i, "parse") && !(identifier[sizeof("parse")-1] >= 'a' && identifier[sizeof("parse")-1] <= 'z')) ||
+        (matchSubstr(name, i, "serialize") && !(identifier[sizeof("serialize")-1] >= 'a' && identifier[sizeof("serialize")-1] <= 'z'))
+    ) {
+        return true;
+    }
+    for (const char *reservedName : RESERVED_NAMES) {
+        if (matchSubstr(name, i, reservedName) && !isNameChar(identifier[strlen(reservedName)]))
+            return true;
+    }
+    return false;
+}
+
 std::string Generator::safeName(const std::string &name) {
     if (name.empty() || name.front() == ':')
         return name;
     bool nameStart = true;
     for (size_t i = 0; i < name.size() && (isNameChar(name[i]) || name[i] == ':'); ++i) {
-        if (nameStart && (
-            (matchSubstr(name, i, "Error") && !isNameChar(name.c_str()[i+sizeof("Error")-1])) ||
-            (matchSubstr(name, i, "NonRef") && !isNameChar(name.c_str()[i+sizeof("NonRef")-1])) ||
-            (matchSubstr(name, i, UNNAMED_PREFIX) && name.c_str()[i+sizeof(UNNAMED_PREFIX)-1] >= '0' && name.c_str()[i+sizeof(UNNAMED_PREFIX)-1] <= '9')
-        )) {
-            // Add global namespace if name contains names used by parsers or serializers
+        // Add global namespace if name would be shadowed by names used by parsers or serializers
+        if (nameStart && isReservedName(name, i))
             return "::"+name;
-        }
         nameStart = name[i] == ':';
     }
     return name;

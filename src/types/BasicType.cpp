@@ -231,7 +231,7 @@ std::string BasicType::generateParserFunctionBody(ParserGenerator *generator, co
             generator->addFeature(Generator::FEATURE_CSTDLIB);
             return (
                 indent+"char *end;\n"+
-                indent+"value = static_cast<float>(strtod(cur, &end));\n"+
+                indent+"value = strtof(cur, &end);\n"+
                 indent+"if (end == cur)\n"+
                 indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n"+
                 indent+"cur = end;\n"
@@ -286,7 +286,7 @@ std::string BasicType::generateSerializerFunctionBody(SerializerGenerator *gener
         case PTRDIFF_T:
             return generateSignedSerializerFunctionBody(generator, SIZE_T, indent);
         case INTPTR_T:
-            return generateSignedSerializerFunctionBody(generator, INTPTR_T, indent);
+            return generateSignedSerializerFunctionBody(generator, UINTPTR_T, indent);
         case INT8_T:
             return generateSignedSerializerFunctionBody(generator, UINT8_T, indent);
         case INT16_T:

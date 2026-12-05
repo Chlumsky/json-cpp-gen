@@ -193,11 +193,12 @@ std::string SerializerGenerator::generateSource(const std::string &relativeHeade
         code += "\n";
         code += "template <typename U, typename T>\n";
         code += "void "+className+"::writeSigned(T value) {\n";
+        // Negation is performed in the unsigned type U because -value overflows for the minimum value of T
+        code += "\tU unsignedValue = static_cast<U>(value);\n";
         code += "\tif (value < 0) {\n";
         code += "\t\t"+stringType()->generateAppendChar("\t\t", OUTPUT_STRING, "'-'")+";\n";
-        code += "\t\tvalue = -value;\n";
+        code += "\t\tunsignedValue = static_cast<U>(U(0)-unsignedValue);\n";
         code += "\t}\n";
-        code += "\tU unsignedValue = static_cast<U>(value);\n";
         code += "\tchar buffer[4*(sizeof(U)+1)], *cur = &(buffer[4*(sizeof(U)+1)-1] = '\\0');\n";
         code += "\tdo *--cur = '0'+unsignedValue%10; while (unsignedValue /= 10);\n";
         code += "\t"+stringType()->generateAppendCStr("\t", OUTPUT_STRING, "cur")+";\n";
