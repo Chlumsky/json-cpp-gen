@@ -231,46 +231,35 @@ std::string ParserGenerator::generateSwitchTree(SwitchTreeCaseGenerator *caseGen
 std::string ParserGenerator::generateReadIntegerBody(bool signedInt) const {
     // This implementation requires that '1'-'0' == 1, '2'-'0' == 2, ... , '9'-'0' == 9
     std::string body;
+    std::string indent = "\t";
     if (signedInt)
         body += "\tbool negative = *cur == '-' && (++cur, true);\n";
-    body += "\tif (*cur >= '0' && *cur <= '9')\n";
-    body += "\t\tvalue = *cur++-'0';\n";
-    body += "\telse\n";
+    body += "\tif (!(*cur >= '0' && *cur <= '9'))\n";
     body += "\t\t"+generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n";
-    body += "\twhile (*cur >= '0' && *cur <= '9')";
-    if (settings().checkIntegerOverflow) {
-        body += " {\n";
-        body += "\t\tif (";
-        if (signedInt) {
-            // value has already overflown to the lowest representable negative value (e.g. -128)
-            body += "value < 0 || (";
-            // Optional: Necessary overflow condition evaluated first to avoid evaluating multiple
-            body += "value >= JSON_CPP_MAX_INTEGER(T)/10 && (";
-            // Adding another digit in this case will definitely overflow
-            body += "value > JSON_CPP_MAX_INTEGER(T)/10 || (";
-            // Only the remaining cases can be found by checking that value becomes lower after overflow
-            body += "static_cast<T>(10*value+(*cur-'0')) < value && (";
-            // Special exception - but only if negative:
-            body += "!negative || ";
-            // value will overflow exactly to -(JSON_CPP_MAX_INTEGER(T)+1) which is OK
-            body += "*cur-'0' != (JSON_CPP_MAX_INTEGER(T)-9)%10)))))\n";
-        } else {
-            // Optional: Necessary overflow condition evaluated first to avoid evaluating multiple
-            body += "value >= JSON_CPP_MAX_INTEGER(T)/10 && (";
-            // Adding another digit in this case will definitely overflow
-            body += "value > JSON_CPP_MAX_INTEGER(T)/10 || ";
-            // Only the remaining cases can be found by checking that value becomes lower after overflow
-            body += "static_cast<T>(10*value+(*cur-'0')) < value))\n";
-        }
-        body += "\t\t\t"+generateErrorStatement(ParserGenerator::Error::VALUE_OUT_OF_RANGE)+";\n";
-        body += "\t\tvalue = static_cast<T>(10*value+(*cur++-'0'));\n";
-        body += "\t}\n";
-    } else
-        body += "\n" "\t\tvalue = static_cast<T>(10*value+(*cur++-'0'));\n";
+    body += "\tvalue = 0;\n";
     if (signedInt) {
-        body += "\tif (negative)\n";
-        body += "\t\tvalue = -value;\n";
+        body += "\tif (negative) {\n";
+        body += "\t\tdo {\n";
+        if (settings().checkIntegerOverflow) {
+            // Equivalent to 10*value-digit < JSON_CPP_MIN_INTEGER(T) without overflowing
+            body += "\t\t\tif (value < JSON_CPP_MIN_INTEGER(T)/10 || 10*value < JSON_CPP_MIN_INTEGER(T)+(*cur-'0'))\n";
+            body += "\t\t\t\t"+generateErrorStatement(ParserGenerator::Error::VALUE_OUT_OF_RANGE)+";\n";
+        }
+        body += "\t\t\tvalue = static_cast<T>(10*value-(*cur++-'0'));\n";
+        body += "\t\t} while (*cur >= '0' && *cur <= '9');\n";
+        body += "\t} else {\n";
+        indent = "\t\t";
     }
+    body += indent+"do {\n";
+    if (settings().checkIntegerOverflow) {
+        // Equivalent to 10*value+digit > JSON_CPP_MAX_INTEGER(T) without overflowing
+        body += indent+"\tif (value > (JSON_CPP_MAX_INTEGER(T)-(*cur-'0'))/10)\n";
+        body += indent+"\t\t"+generateErrorStatement(ParserGenerator::Error::VALUE_OUT_OF_RANGE)+";\n";
+    }
+    body += indent+"\tvalue = static_cast<T>(10*value+(*cur++-'0'));\n";
+    body += indent+"} while (*cur >= '0' && *cur <= '9');\n";
+    if (signedInt)
+        body += "\t}\n";
     if (settings().noThrow)
         body += "\treturn Error::OK;\n";
     return body;
@@ -356,7 +345,13 @@ std::string ParserGenerator::generateSource(const std::string &relativeHeaderAdd
         code += "#ifndef JSON_CPP_MAX_INTEGER\n";
         // This requires that integer type T is encoded as two's complement or unsigned with exactly 8*sizeof(T) binary digits
         code += "#define JSON_CPP_MAX_INTEGER(T) ((T) ~(((T) ~(T) 0 <= (T) 0 ? -2 : 0)*((T) 1<<(8*sizeof(T)-2))))\n";
-        code += "#endif\n\n";
+        code += "#endif\n";
+        if (featureBits&FEATURE_READ_SIGNED) {
+            code += "#ifndef JSON_CPP_MIN_INTEGER\n";
+            code += "#define JSON_CPP_MIN_INTEGER(T) ((T) (((T) ~(T) 0 <= (T) 0 ? -2 : 0)*((T) 1<<(8*sizeof(T)-2))))\n";
+            code += "#endif\n";
+        }
+        code += "\n";
     }
 
     code += beginNamespace();
