@@ -41,7 +41,10 @@ const char *HeaderParser::Error::typeString() const {
     return "";
 }
 
-HeaderParser::Pass::Pass(Stage initialStage) : stage(initialStage), cur(), prev() { }
+HeaderParser::Pass::Pass(Stage initialStage) : stage(initialStage), cur(), lowest() {
+    lowest.unresolvedNestedTypes = -1;
+    lowest.nameResolutionBlockers = -1;
+}
 
 void HeaderParser::Pass::operator++() {
     if (stage >= FINAL)
@@ -50,13 +53,16 @@ void HeaderParser::Pass::operator++() {
         stage = FINAL;
     else if (stage == INITIAL)
         stage = NAMES_ONLY;
-    else if (cur.unresolvedNestedTypes >= prev.unresolvedNestedTypes && cur.nameResolutionBlockers >= prev.nameResolutionBlockers) {
+    else if (lowest.unresolvedNestedTypes >= 0 && lowest.nameResolutionBlockers >= 0 && cur.unresolvedNestedTypes >= lowest.unresolvedNestedTypes && cur.nameResolutionBlockers >= lowest.nameResolutionBlockers) {
         if (cur.unresolvedNestedTypes == 0 || stage == NAMES_ONLY_FALLBACK)
             stage = FINAL;
         else
             stage = NAMES_ONLY_FALLBACK;
     }
-    prev = cur;
+    if (cur.unresolvedNestedTypes < lowest.unresolvedNestedTypes || lowest.unresolvedNestedTypes < 0)
+        lowest.unresolvedNestedTypes = cur.unresolvedNestedTypes;
+    if (cur.nameResolutionBlockers < lowest.nameResolutionBlockers || lowest.nameResolutionBlockers < 0)
+        lowest.nameResolutionBlockers = cur.nameResolutionBlockers;
     cur.unresolvedNestedTypes = 0;
     cur.nameResolutionBlockers = 0;
 }
@@ -144,6 +150,7 @@ SymbolPtr HeaderParser::newTypeSymbol(QualifiedName::Ref newTypeName, Namespace 
 }
 
 void HeaderParser::parseSection() {
+    skipAttributeSpecifiers();
     if (matchKeyword("namespace"))
         return parseNamespace();
     if (matchKeyword("using"))
@@ -160,7 +167,7 @@ void HeaderParser::parseSection() {
 }
 
 void HeaderParser::parseNamespace() {
-    skipWhitespaceAndComments();
+    skipAttributeSpecifiers();
     QualifiedName namespaceName = readNamespacedIdentifier();
     skipWhitespaceAndComments();
     if (matchSymbol(';'))
@@ -213,7 +220,7 @@ void HeaderParser::parseUsing() {
     QualifiedName aliasName = readNamespacedIdentifier();
     if (!aliasName)
         return skipSection();
-    skipWhitespaceAndComments();
+    skipAttributeSpecifiers();
     if (matchSymbol(';')) {
         // using ns::type;
         if (aliasName.exceptSuffix()) {
@@ -300,7 +307,7 @@ void HeaderParser::parseTypedef() {
 }
 
 SymbolPtr HeaderParser::parseStruct(bool isClass) {
-    skipWhitespaceAndComments();
+    skipAttributeSpecifiers();
     QualifiedName structName = readNamespacedIdentifier();
     skipWhitespaceAndComments();
     // TODO struct STRUCT_API StructName { };
@@ -398,6 +405,7 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
                 throw Error::INVALID_STRUCTURE_SYNTAX;
             continue;
         }
+        skipAttributeSpecifiers();
         if (
             matchKeyword("void") || matchKeyword("union") ||
             matchKeyword("const") || matchKeyword("volatile") || matchKeyword("extern") ||
@@ -465,6 +473,7 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
                 }
                 std::string memberName = readIdentifier();
                 if (!memberName.empty()) {
+                    skipAttributeSpecifiers();
                     const Type *memberType = symbolType(tryParseArrayTypeSuffix(memberBaseTypeSymbol));
                     skipWhitespaceAndComments();
                     if (matchSymbol('=')) {
@@ -495,10 +504,9 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
 SymbolPtr HeaderParser::parseEnum() {
     bool enumClass = false;
     skipWhitespaceAndComments();
-    if (matchKeyword("class") || matchKeyword("struct")) {
+    if (matchKeyword("class") || matchKeyword("struct"))
         enumClass = true;
-        skipWhitespaceAndComments();
-    }
+    skipAttributeSpecifiers();
     QualifiedName enumName = readNamespacedIdentifier();
     skipWhitespaceAndComments();
     if (!(cur < end && (*cur == ';' || *cur == ':' || *cur == '{'))) {
@@ -872,9 +880,9 @@ bool HeaderParser::skipStringLiteral() {
     return true;
 }
 
-// Skips attribute specifier sequence, e.g. [[deprecated]]
+// Skips attribute specifier sequence, e.g. [[deprecated]] alignas(16)
 void HeaderParser::skipAttributeSpecifiers() {
-    while (skipWhitespaceAndComments(), cur+1 < end && cur[0] == '[' && cur[1] == '[')
+    while (skipWhitespaceAndComments(), ((cur+1 < end && cur[0] == '[' && cur[1] == '[') || (matchKeyword("alignas") && (skipWhitespaceAndComments(), true))))
         skipBlock(ANY_BRACES_EXCEPT_ANGLED);
 }
 

@@ -50,3 +50,7 @@ std::string StaticArrayType::generateSerializerFunctionBody(SerializerGenerator 
     body += indent+generator->stringType()->generateAppendChar(indent, SerializerGenerator::OUTPUT_STRING, "']'")+";\n";
     return body;
 }
+
+bool StaticArrayType::isIncomplete() const {
+    return elemType->isIncomplete();
+}

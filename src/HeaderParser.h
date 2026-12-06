@@ -68,7 +68,7 @@ public:
             int unresolvedNestedTypes;
             /// Unresolved aliases and class base types can prevent nested types from being recognized
             int nameResolutionBlockers;
-        } cur, prev;
+        } cur, lowest;
 
         bool namesOnly() const;
         void unresolvedNestedTypeEncountered();
