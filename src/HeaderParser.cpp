@@ -13,7 +13,14 @@
 
 const Type *parseType(TypeSet &typeSet, const std::string &typeString) {
     HeaderParser::Pass parserPass(HeaderParser::Pass::FINAL);
-    return symbolType(HeaderParser(parserPass, typeSet, typeString.c_str(), typeString.size()).tryParseType());
+    HeaderParser parser(parserPass, typeSet, typeString.c_str(), typeString.size());
+    try {
+        SymbolPtr symbol = parser.tryParseArrayTypeSuffix(parser.tryParseType());
+        parser.skipWhitespaceAndComments();
+        if (parser.cur == parser.end)
+            return symbolType(symbol);
+    } catch (HeaderParser::Error::Type) { }
+    return nullptr;
 }
 
 HeaderParser::Error::operator HeaderParser::Error::Type() const {
@@ -463,6 +470,9 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
                     if (matchSymbol('=')) {
                         skipExpression();
                         skipWhitespaceAndComments();
+                    } else if (cur < end && *cur == '{') { // Brace initializer
+                        skipBlock(ANY_BRACES_EXCEPT_ANGLED);
+                        skipWhitespaceAndComments();
                     }
                     if (memberType && cur < end && (*cur == ';' || *cur == ',')) {
                         if (!structType->addMember(memberType, memberName))
@@ -534,7 +544,7 @@ SymbolPtr HeaderParser::parseEnum() {
             throw Error::INVALID_ENUM_SYNTAX;
         if (!pass.namesOnly() && enumType)
             enumType->addValue(std::move(enumValue));
-        skipWhitespaceAndComments();
+        skipAttributeSpecifiers();
         if (matchSymbol('=')) {
             skipExpression();
             skipWhitespaceAndComments();
@@ -839,13 +849,11 @@ bool HeaderParser::skipStringLiteral() {
                 if (cur >= end)
                     throw Error::UNEXPECTED_EOF;
                 ++cur;
+                // Find closing parenthesis immediately followed by delimiter and quotation mark
                 while (cur < end) {
-                    if (*cur++ == ')') {
-                        std::string::const_iterator it = delimiter.begin();
-                        do {
-                            if (it == delimiter.end())
-                                return true;
-                        } while (cur < end && *cur++ == *it++);
+                    if (*cur++ == ')' && size_t(end-cur) >= delimiter.size() && !memcmp(cur, delimiter.data(), delimiter.size())) {
+                        cur += delimiter.size();
+                        return true;
                     }
                 }
                 throw Error::UNEXPECTED_EOF;
@@ -862,6 +870,12 @@ bool HeaderParser::skipStringLiteral() {
         ++cur;
     }
     return true;
+}
+
+// Skips attribute specifier sequence, e.g. [[deprecated]]
+void HeaderParser::skipAttributeSpecifiers() {
+    while (skipWhitespaceAndComments(), cur+1 < end && cur[0] == '[' && cur[1] == '[')
+        skipBlock(ANY_BRACES_EXCEPT_ANGLED);
 }
 
 void HeaderParser::skipExpression() {

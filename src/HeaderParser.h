@@ -121,6 +121,7 @@ private:
     void skipWhitespaceAndComments();
     bool skipComment();
     bool skipStringLiteral();
+    void skipAttributeSpecifiers();
     void skipExpression();
     void skipBlock(BraceTypes braceTypes);
     void skipSection();
