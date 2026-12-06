@@ -23,6 +23,12 @@ void test_header_syntax() {
     i.aligned.q = 53;
     i.list = { 59 };
     i.count = 61;
+    i.i8 = -67;
+    i.i16 = -71;
+    i.i32 = -73;
+    i.u64 = 79;
+    i.sz = 83;
+    i.word = 89;
 
     std::string json;
     CHECK_RESULT(Serializer::serialize(json, i));

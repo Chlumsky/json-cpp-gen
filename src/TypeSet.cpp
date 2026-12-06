@@ -78,8 +78,11 @@ void TypeSet::addBasicType(const char *name, BasicType::Type type) {
 }
 
 void TypeSet::addStdBasicType(const char *name, BasicType::Type type) {
-    addBasicType(name, type);
-    rootNamespace->findLocalSymbol(stdNamespaceName)->ns->requireLocalSymbol(UnqualifiedName(name))->type = std::unique_ptr<Type>(new BasicType(type));
+    // Global and std:: variant share the same symbol so that e.g. "using std::int32_t;" is not a redefinition
+    UnqualifiedName unqualifiedName(name);
+    SymbolPtr symbol = rootNamespace->requireLocalSymbol(unqualifiedName);
+    symbol->type = std::unique_ptr<Type>(new BasicType(type));
+    rootNamespace->findLocalSymbol(stdNamespaceName)->ns->makeLocalAlias(unqualifiedName, symbol);
 }
 
 const std::string &TypeSet::resolveAlias(const std::string &alias) const {

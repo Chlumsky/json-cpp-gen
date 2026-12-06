@@ -4,8 +4,21 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <cstdint>
+#include <cstddef>
+
+// Using-declarations of standard types at global scope (issue #51)
+using std::int8_t;
+using std::int16_t;
+using std::int32_t;
+using std::uint64_t;
+using std::size_t;
 
 namespace header_syntax {
+
+// Redeclaration of the same typedef via std:: and global name
+typedef std::uint16_t Word;
+typedef uint16_t Word;
 
 // Raw string literals containing parentheses and quotes
 inline const char *rawStrings() {
@@ -60,6 +73,12 @@ struct Main {
     Aligned aligned;
     IntList list;
     Count count = 7;
+    int8_t i8 = 0;
+    int16_t i16 = 0;
+    int32_t i32 = 0;
+    uint64_t u64 = 0;
+    size_t sz = 0;
+    Word word = 0;
     // Not data members
     static constexpr int LIMIT = 3;
     [[nodiscard]] int sum() const { return a+b+c; }
