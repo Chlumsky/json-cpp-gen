@@ -1312,9 +1312,19 @@ void ConfigurationParser::parseConfiguration(Configuration &value) {
                 }
                 break;
             case 7:
-                if (buffer == "parsers") {
-                    parseStdVectorConfigurationGeneratorDef(value.parsers);
-                    continue;
+                switch (buffer[0]) {
+                    case 'e':
+                        if (buffer == "extends") {
+                            parseStdString(value.extends);
+                            continue;
+                        }
+                        break;
+                    case 'p':
+                        if (buffer == "parsers") {
+                            parseStdVectorConfigurationGeneratorDef(value.parsers);
+                            continue;
+                        }
+                        break;
                 }
                 break;
             case 8:

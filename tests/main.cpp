@@ -16,6 +16,7 @@ void test_integer_limits();
 void test_recursion_limit();
 void test_header_syntax();
 void test_name_collisions();
+void test_config_chaining();
 
 int main() {
     test_basic_case();
@@ -31,6 +32,7 @@ int main() {
     test_recursion_limit();
     test_header_syntax();
     test_name_collisions();
+    test_config_chaining();
     if (testFailures)
         fprintf(stderr, "\nTESTS FAILED %d TIMES!\n", testFailures);
     else

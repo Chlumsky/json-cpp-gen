@@ -74,7 +74,9 @@ described above, you could use a configuration file containing:
 }
 ```
 
-All (non-absolute) file names are relative to the configuration file.
+You may also use `"extends": "base.json"` to specify a partial base configuration file to build upon.
+
+All (non-absolute) file names are relative to the configuration file they are written in.
 `includes` may contain additional include files that should be present
 in the output files and `settings` may contain code generator
 [settings](src/Configuration.h).

@@ -21,6 +21,7 @@ include(integer-limits/integer-limits.cmake)
 include(recursion-limit/recursion-limit.cmake)
 include(header-syntax/header-syntax.cmake)
 include(name-collisions/name-collisions.cmake)
+include(config-chaining/config-chaining.cmake)
 
 list(APPEND TEST_FILES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 

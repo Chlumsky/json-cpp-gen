@@ -1,0 +1,9 @@
+{
+    "extends": "../shared/shared.json",
+    "inputs": [
+        "base-types.h"
+    ],
+    "settings": {
+        "checkMissingKeys": true
+    }
+}

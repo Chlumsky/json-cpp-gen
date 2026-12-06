@@ -180,6 +180,9 @@ struct Configuration {
         OptionalContainerAPI api;
     };
 
+    /// Path to base configuration file
+    std::string extends;
+
     std::vector<std::string> inputs;
     std::vector<std::string> includes;
     Settings settings;

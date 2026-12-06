@@ -1,0 +1,5 @@
+set(INPUTS_PATH ${CMAKE_CURRENT_LIST_DIR}/)
+set(GEN_OUT_PATH ${GEN_ROOT}/config-chaining/)
+set(INPUTS_LIST ${INPUTS_PATH}structures.h ${INPUTS_PATH}bases/base.json ${INPUTS_PATH}bases/base-types.h ${INPUTS_PATH}shared/shared.json ${INPUTS_PATH}shared/shared-types.h)
+list(APPEND TEST_FILES ${INPUTS_PATH}config-chaining.cpp)
+include(${CMAKE_CURRENT_LIST_DIR}/../setup-case.cmake)

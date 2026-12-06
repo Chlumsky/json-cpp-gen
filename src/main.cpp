@@ -12,6 +12,7 @@
 
 #include <cstdio>
 #include <string>
+#include <iterator>
 #include "AbsPath.h"
 #include "TypeSet.h"
 #include "types/IntegerType.h"
@@ -109,6 +110,102 @@ static std::string visualizeErrorPosition(const std::string &str, int position, 
     return output;
 }
 
+static bool isRelativeIncludePath(const std::string &include) {
+    // Include entries enclosed in <> or "" are used verbatim, others are relative
+    return !include.empty() && include.front() != '<' && include.front() != '"';
+}
+
+// Converts path relative to configuration file filePath to be relative to configuration file rootPath
+static void rebasePath(std::string &path, const AbsPath &filePath, const AbsPath &rootPath) {
+    if (!path.empty())
+        path = (filePath+path)-rootPath;
+}
+
+static void rebaseConfigPaths(Configuration &config, const AbsPath &filePath, const AbsPath &rootPath) {
+    for (std::string &input : config.inputs)
+        rebasePath(input, filePath, rootPath);
+    for (std::string &include : config.includes) {
+        if (isRelativeIncludePath(include))
+            rebasePath(include, filePath, rootPath);
+    }
+    std::vector<Configuration::GeneratorDef> *parserAndSerializerLists[] = { &config.parsers, &config.serializers };
+    for (std::vector<Configuration::GeneratorDef> *generatorDefs : parserAndSerializerLists) {
+        for (Configuration::GeneratorDef &generatorDef : *generatorDefs) {
+            for (std::string &include : generatorDef.replacementIncludes) {
+                if (isRelativeIncludePath(include))
+                    rebasePath(include, filePath, rootPath);
+            }
+            rebasePath(generatorDef.headerOutput, filePath, rootPath);
+            rebasePath(generatorDef.sourceOutput, filePath, rootPath);
+        }
+    }
+}
+
+template <typename T>
+static void transprepend(std::vector<T> &dst, std::vector<T> &src) {
+    dst.insert(dst.begin(), std::make_move_iterator(src.begin()), std::make_move_iterator(src.end()));
+}
+
+// Loads configuration file at filePath, merged with its chain of base configurations.
+// All relative paths in the result are relative to filePath.
+static bool loadConfiguration(Configuration &config, const AbsPath &filePath, const std::string &displayName, std::vector<std::string> &configChain) {
+    for (const std::string &chainPath : configChain) {
+        if (chainPath == filePath.string()) {
+            fprintf(stderr, "Error: Cyclic configuration dependency '%s'\n", displayName.c_str());
+            return false;
+        }
+    }
+    configChain.push_back(filePath.string());
+
+    std::string configString;
+    if (!readTextFile(configString, filePath.cStr())) {
+        fprintf(stderr, "Error: Could not read configuration file '%s'\n", displayName.c_str());
+        return false;
+    }
+    if (ConfigurationParser::Error error = ConfigurationParser::parse(config, configString.c_str())) {
+        fprintf(stderr,
+            "Error: Malformed configuration file '%s'\n"
+            "       %s at position %d (line %d)\n"
+            "%s",
+            displayName.c_str(), error.typeString(), error.position, lineAtPosition(configString, error.position),
+            visualizeErrorPosition(configString, error.position, "       ").c_str()
+        );
+        return false;
+    }
+    if (config.extends.empty())
+        return true;
+
+    AbsPath baseFilePath = filePath+config.extends;
+    Configuration base;
+    if (!loadConfiguration(base, baseFilePath, baseFilePath-AbsPath::workingDirectory, configChain))
+        return false;
+    rebaseConfigPaths(base, baseFilePath, filePath);
+
+    // Parsing this file again over the base configuration's individual values overrides only those present in this file (cannot fail - already parsed successfully above)
+    config = Configuration();
+    config.settings = base.settings;
+    config.stringType = base.stringType;
+    ConfigurationParser::parse(config, configString.c_str());
+
+    // Lists and maps now only contain this file's entries, so base entries are added in front
+    transprepend(config.inputs, base.inputs);
+    transprepend(config.includes, base.includes);
+    transprepend(config.parsers, base.parsers);
+    transprepend(config.serializers, base.serializers);
+    config.typeAliases.insert(base.typeAliases.begin(), base.typeAliases.end()); // does not overwrite this file's entries
+    transprepend(config.signedIntegerTypes, base.signedIntegerTypes);
+    transprepend(config.unsignedIntegerTypes, base.unsignedIntegerTypes);
+    transprepend(config.stringTypes, base.stringTypes);
+    transprepend(config.constStringTypes, base.constStringTypes);
+    transprepend(config.arrayContainerTypes, base.arrayContainerTypes);
+    transprepend(config.fixedArrayContainerTypes, base.fixedArrayContainerTypes);
+    transprepend(config.staticArrayContainerTypes, base.staticArrayContainerTypes);
+    transprepend(config.objectContainerTypes, base.objectContainerTypes);
+    transprepend(config.objectMapContainerTypes, base.objectMapContainerTypes);
+    transprepend(config.optionalContainerTypes, base.optionalContainerTypes);
+    return true;
+}
+
 int main(int argc, const char *const *argv) {
 
     if (argc < 2) {
@@ -120,23 +217,12 @@ int main(int argc, const char *const *argv) {
         return 0;
     }
 
-    std::string configString;
-    AbsPath basePath(argv[1]);
-    if (!readTextFile(configString, argv[1])) {
-        fprintf(stderr, "Error: Could not read configuration file '%s'\n", argv[1]);
-        return -1;
-    }
-
+    AbsPath configPath(argv[1]);
     Configuration config;
-    if (ConfigurationParser::Error error = ConfigurationParser::parse(config, configString.c_str())) {
-        fprintf(stderr,
-            "Error: Malformed configuration file '%s'\n"
-            "       %s at position %d (line %d)\n"
-            "%s",
-            argv[1], error.typeString(), error.position, lineAtPosition(configString, error.position),
-            visualizeErrorPosition(configString, error.position, "       ").c_str()
-        );
-        return -1;
+    {
+        std::vector<std::string> configChain;
+        if (!loadConfiguration(config, configPath, argv[1], configChain))
+            return -1;
     }
 
     if (config.parsers.empty() && config.serializers.empty()) {
@@ -231,7 +317,7 @@ int main(int argc, const char *const *argv) {
     for (HeaderParser::Pass parserPass; parserPass; ++parserPass, ++totalParserPasses) {
         for (const std::string &input : config.inputs) {
             std::string inputString;
-            if (!readTextFile(inputString, (basePath+input).cStr())) {
+            if (!readTextFile(inputString, (configPath+input).cStr())) {
                 fprintf(stderr, "Error: Failed to open input file '%s', aborting\n", input.c_str());
                 return -1;
             }
@@ -278,16 +364,16 @@ int main(int argc, const char *const *argv) {
     // OUTPUT PARSERS
     for (const Configuration::GeneratorDef &parserDef : config.parsers) {
         ParserGenerator parserGen(parserDef.name, stringType, config.settings);
-        AbsPath headerPath = basePath+parserDef.headerOutput;
-        AbsPath sourcePath = basePath+parserDef.sourceOutput;
+        AbsPath headerPath = configPath+parserDef.headerOutput;
+        AbsPath sourcePath = configPath+parserDef.sourceOutput;
         if (parserDef.replacementIncludes.empty()) {
             for (const std::string &include : config.includes)
-                parserGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(basePath+include-headerPath)+"\"");
+                parserGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
             for (const std::string &input : config.inputs)
-                parserGen.addTypeInclude("\""+(basePath+input-headerPath)+"\"");
+                parserGen.addTypeInclude("\""+(configPath+input-headerPath)+"\"");
         } else {
             for (const std::string &include : parserDef.replacementIncludes)
-                parserGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(basePath+include-headerPath)+"\"");
+                parserGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
         }
         // TODO baseClass
         for (const std::string &typeName : parserDef.types) {
@@ -314,16 +400,16 @@ int main(int argc, const char *const *argv) {
     // OUTPUT SERIALIZERS
     for (const Configuration::GeneratorDef &serializerDef : config.serializers) {
         SerializerGenerator serializerGen(serializerDef.name, stringType, config.settings);
-        AbsPath headerPath = basePath+serializerDef.headerOutput;
-        AbsPath sourcePath = basePath+serializerDef.sourceOutput;
+        AbsPath headerPath = configPath+serializerDef.headerOutput;
+        AbsPath sourcePath = configPath+serializerDef.sourceOutput;
         if (serializerDef.replacementIncludes.empty()) {
             for (const std::string &include : config.includes)
-                serializerGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(basePath+include-headerPath)+"\"");
+                serializerGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
             for (const std::string &input : config.inputs)
-                serializerGen.addTypeInclude("\""+(basePath+input-headerPath)+"\"");
+                serializerGen.addTypeInclude("\""+(configPath+input-headerPath)+"\"");
         } else {
             for (const std::string &include : serializerDef.replacementIncludes)
-                serializerGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(basePath+include-headerPath)+"\"");
+                serializerGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
         }
         // TODO baseClass
         for (const std::string &typeName : serializerDef.types) {

@@ -1,0 +1,21 @@
+{
+    "includes": [
+        "shared-types.h"
+    ],
+    "settings": {
+        "noThrow": true,
+        "strictSyntaxCheck": true,
+        "ignoreExtraKeys": false
+    },
+    "typeAliases": {
+        "shared::Id": "short"
+    },
+    "arrayContainerTypes": [ {
+        "name": "shared::List<$T>",
+        "api": {
+            "clear": "$S.elements.clear()",
+            "refAppended": "($S.elements.emplace_back(), $S.elements.back())",
+            "iterateElements": "for ($T const &$E : $S.elements) { $F }"
+        }
+    } ]
+}

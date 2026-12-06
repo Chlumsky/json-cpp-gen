@@ -1,0 +1,28 @@
+{
+    "extends": "@INPUTS_PATH@bases/base.json",
+    "inputs": [
+        "@INPUTS_PATH@structures.h"
+    ],
+    "settings": {
+        "ignoreExtraKeys": true
+    },
+    "typeAliases": {
+        "shared::Id": "int"
+    },
+    "parsers": [ {
+        "name": "config_chaining::Parser",
+        "types": [
+            "config_chaining::Shape"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "config_chaining::Serializer",
+        "types": [
+            "config_chaining::Shape"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ]
+}
