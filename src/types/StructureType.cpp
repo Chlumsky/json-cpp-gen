@@ -113,7 +113,7 @@ std::string StructureType::generateParserFunctionBody(ParserGenerator *generator
                 unsigned long optionalMask = 0ul;
                 for (int j = 0; j < 32 && i < optionalMembers.size(); ++j, ++i) {
                     if (optionalMembers[i])
-                        optionalMask |= 1<<j;
+                        optionalMask |= 1ul<<j;
                 }
                 if (optionalMask)
                     body += indent+"doneKeys["+std::to_string(group)+"] |= "+hexUint32(optionalMask)+";\n";
