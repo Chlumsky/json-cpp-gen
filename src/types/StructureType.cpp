@@ -66,6 +66,13 @@ std::string StructureType::generateParserFunctionBody(ParserGenerator *generator
     std::vector<bool> optionalMembers;
     body += indent+"if (!matchSymbol('{'))\n";
     body += indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n";
+    // Only structures can be recursive, so limiting their nesting depth prevents stack overflow.
+    // Each level consumes one unit of the budget. It is not restored on error since parsing ends.
+    if (generator->settings().recursionDepthLimit >= 0) {
+        generator->addFeature(ParserGenerator::FEATURE_RECURSION_DEPTH);
+        body += indent+"if (!recursionBudget--)\n";
+        body += indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::RECURSION_DEPTH_EXCEEDED)+";\n";
+    }
     if ((generator->settings().checkMissingKeys || generator->settings().checkRepeatingKeys) && !orderedMembers.empty())
         body += indent+"unsigned long doneKeys["+std::to_string((orderedMembers.size()+31)/32)+"] = { };\n";
     if (generator->settings().strictSyntaxCheck)
@@ -120,6 +127,8 @@ std::string StructureType::generateParserFunctionBody(ParserGenerator *generator
         body += "doneKeys["+std::to_string(groups-1)+"] == "+hexUint32(~(orderedMembers.size()%32 ? ~0ul<<(orderedMembers.size()%32) : 0ul))+"))\n";
         body += indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::MISSING_KEY)+";\n";
     }
+    if (generator->settings().recursionDepthLimit >= 0)
+        body += indent+"++recursionBudget;\n";
     return body;
 }
 

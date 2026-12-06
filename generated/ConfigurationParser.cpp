@@ -4,6 +4,13 @@
 
 #include "ConfigurationParser.h"
 
+#ifndef JSON_CPP_MAX_INTEGER
+#define JSON_CPP_MAX_INTEGER(T) ((T) ~(((T) ~(T) 0 <= (T) 0 ? -2 : 0)*((T) 1<<(8*sizeof(T)-2))))
+#endif
+#ifndef JSON_CPP_MIN_INTEGER
+#define JSON_CPP_MIN_INTEGER(T) ((T) (((T) ~(T) 0 <= (T) 0 ? -2 : 0)*((T) 1<<(8*sizeof(T)-2))))
+#endif
+
 ConfigurationParser::Error::operator ConfigurationParser::Error::Type() const {
     return type;
 }
@@ -36,6 +43,8 @@ const char *ConfigurationParser::Error::typeString() const {
             return "VALUE_OUT_OF_RANGE";
         case Error::STRING_EXPECTED:
             return "STRING_EXPECTED";
+        case Error::RECURSION_DEPTH_EXCEEDED:
+            return "RECURSION_DEPTH_EXCEEDED";
         case Error::UTF16_ENCODING_ERROR:
             return "UTF16_ENCODING_ERROR";
     }
@@ -145,6 +154,27 @@ int ConfigurationParser::decodeHexDigit(char digit) {
         case 'F': case 'f': return 0x0f;
     }
     return -1;
+}
+
+template <typename T>
+void ConfigurationParser::readSigned(T &value) {
+    bool negative = *cur == '-' && (++cur, true);
+    if (!(*cur >= '0' && *cur <= '9'))
+        throw Error::TYPE_MISMATCH;
+    value = 0;
+    if (negative) {
+        do {
+            if (value < JSON_CPP_MIN_INTEGER(T)/10 || 10*value < JSON_CPP_MIN_INTEGER(T)+(*cur-'0'))
+                throw Error::VALUE_OUT_OF_RANGE;
+            value = static_cast<T>(10*value-(*cur++-'0'));
+        } while (*cur >= '0' && *cur <= '9');
+    } else {
+        do {
+            if (value > (JSON_CPP_MAX_INTEGER(T)-(*cur-'0'))/10)
+                throw Error::VALUE_OUT_OF_RANGE;
+            value = static_cast<T>(10*value+(*cur++-'0'));
+        } while (*cur >= '0' && *cur <= '9');
+    }
 }
 
 ConfigurationParser::Error ConfigurationParser::parse(Configuration &output, const char *jsonString) {
@@ -465,6 +495,11 @@ void ConfigurationParser::parseSettingsLineEndingStyle(Settings::LineEndingStyle
     throw Error::UNKNOWN_ENUM_VALUE;
 }
 
+void ConfigurationParser::parseInt(int &value) {
+    skipWhitespace();
+    return readSigned(value);
+}
+
 void ConfigurationParser::parseSettings(Settings &value) {
     if (!matchSymbol('{'))
         throw Error::TYPE_MISMATCH;
@@ -554,6 +589,12 @@ void ConfigurationParser::parseSettings(Settings &value) {
                 case 'o':
                     if (buffer == "noThrow") {
                         parseBool(value.noThrow);
+                        continue;
+                    }
+                    break;
+                case 's':
+                    if (buffer == "recursionDepthLimit") {
+                        parseInt(value.recursionDepthLimit);
                         continue;
                     }
                     break;

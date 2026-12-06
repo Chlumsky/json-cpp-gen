@@ -20,6 +20,7 @@
     M(REPEATED_KEY) \
     M(VALUE_OUT_OF_RANGE) \
     M(STRING_EXPECTED) \
+    M(RECURSION_DEPTH_EXCEEDED) \
     M(UTF16_ENCODING_ERROR) \
 
 /// Generates the code for the JSON parser of a structure
@@ -45,6 +46,7 @@ public:
     static const unsigned FEATURE_READ_FLOAT;
     static const unsigned FEATURE_READ_DOUBLE;
     static const unsigned FEATURE_READ_LONG_DOUBLE;
+    static const unsigned FEATURE_RECURSION_DEPTH;
 
     static std::string generateMatchKeyword(const char *keyword);
 

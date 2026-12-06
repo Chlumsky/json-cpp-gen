@@ -15,6 +15,7 @@
         "checkIntegerOverflow": true,
         "escapeForwardSlash": false,
         "skipEmptyFields": true,
+        "recursionDepthLimit": -1,
         "nanPolicy": "SERIALIZER_ERROR",
         "infPolicy": "EXPONENT_OVERFLOW",
         "cppLineEndings": "SAME_AS_INPUT",

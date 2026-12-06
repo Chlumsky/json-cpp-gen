@@ -113,7 +113,7 @@ static bool matchSubstr(const std::string &str, size_t pos, const char *needle) 
 static const char *const RESERVED_NAMES[] = {
     // Members of generated parser / serializer classes
     "Error", "NonRef",
-    "cur", "buffer", "json",
+    "cur", "buffer", "json", "recursionBudget",
     "skipWhitespace", "skipValue", "matchSymbol", "readHexQuad", "isAlphanumeric", "decodeHexDigit", "readSigned", "readUnsigned",
     "writeEscaped", "writeSigned", "writeUnsigned",
     // Local variables of generated parse / serialize functions

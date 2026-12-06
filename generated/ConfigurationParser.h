@@ -24,6 +24,7 @@ public:
             REPEATED_KEY,
             VALUE_OUT_OF_RANGE,
             STRING_EXPECTED,
+            RECURSION_DEPTH_EXCEEDED,
             UTF16_ENCODING_ERROR
         } type;
         int position;
@@ -57,6 +58,7 @@ protected:
     void parseSettingsInfPolicy(Settings::InfPolicy &value);
     void parseSettingsNanPolicy(Settings::NanPolicy &value);
     void parseSettingsLineEndingStyle(Settings::LineEndingStyle &value);
+    void parseInt(int &value);
     void parseSettings(Settings &value);
     void parseStringAPI(StringAPI &value);
     void parseConfigurationStringDef(Configuration::StringDef &value);
@@ -83,5 +85,9 @@ protected:
     void parseConfigurationStaticArrayContainerDef(Configuration::StaticArrayContainerDef &value);
     void parseStdVectorConfigurationStaticArrayContainerDef(std::vector<Configuration::StaticArrayContainerDef> &value);
     void parseConfiguration(Configuration &value);
+
+private:
+    template <typename T>
+    void readSigned(T &value);
 
 };

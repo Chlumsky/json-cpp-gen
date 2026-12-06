@@ -9,11 +9,10 @@ const unsigned ParserGenerator::FEATURE_READ_UNSIGNED = 0x0200;
 const unsigned ParserGenerator::FEATURE_READ_FLOAT = 0x1000;
 const unsigned ParserGenerator::FEATURE_READ_DOUBLE = 0x2000;
 const unsigned ParserGenerator::FEATURE_READ_LONG_DOUBLE = 0x4000;
+const unsigned ParserGenerator::FEATURE_RECURSION_DEPTH = 0x8000;
 
 static constexpr const char *const COMMON_FUNCTION_IMPL_NO_THROW =
-R"($::$(const char *str) : cur(str) { }
-
-void $::skipWhitespace() {
+R"(void $::skipWhitespace() {
 	while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n')
 		++cur;
 }
@@ -81,9 +80,7 @@ bool $::readHexQuad(int &value) {
 )";
 
 static constexpr const char *const COMMON_FUNCTION_IMPL_THROW =
-R"($::$(const char *str) : cur(str) { }
-
-void $::skipWhitespace() {
+R"(void $::skipWhitespace() {
 	while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n')
 		++cur;
 }
@@ -303,7 +300,10 @@ std::string ParserGenerator::generateHeader() {
     code += "\nprotected:\n";
     code += generateVirtualTypedefs("\t");
     code += "\tconst char *cur;\n";
-    code += "\t"+stringType()->name().variableDeclaration(COMMON_STRING_BUFFER)+";\n\n";
+    code += "\t"+stringType()->name().variableDeclaration(COMMON_STRING_BUFFER)+";\n";
+    if (featureBits&FEATURE_RECURSION_DEPTH)
+        code += "\tint recursionBudget;\n";
+    code += "\n";
     code += "\texplicit "+className+"(const char *str);\n";
     code += "\tvoid skipWhitespace();\n";
     code += std::string("\t")+(settings().noThrow ? "Error::Type" : "void")+" skipValue();\n";
@@ -387,6 +387,12 @@ std::string ParserGenerator::generateSource(const std::string &relativeHeaderAdd
     code += "\t}\n";
     code += "\treturn \"\";\n";
     code += "}\n\n";
+
+    // Constructor
+    code += className+"::"+className+"(const char *str) : cur(str)";
+    if (featureBits&FEATURE_RECURSION_DEPTH)
+        code += ", recursionBudget("+std::to_string(settings().recursionDepthLimit)+")";
+    code += " { }\n\n";
 
     // Common functions
     for (const char *c = settings().noThrow ? COMMON_FUNCTION_IMPL_NO_THROW : COMMON_FUNCTION_IMPL_THROW; *c; ++c) {

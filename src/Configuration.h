@@ -27,6 +27,8 @@ struct Settings {
     bool escapeForwardSlash = false;
     /// Empty optional values are normally serialized as null. However, in objects, they can be simply skipped.
     bool skipEmptyFields = true;
+    /// Recursion depth limit for parsing nested structures. Negative value disables the check, zero rejects all structures.
+    int recursionDepthLimit = -1;
     /// The floating-point NAN value cannot be represented in JSON. The following dictates how it will be resolved in the serializer.
     enum class NanPolicy {
         SERIALIZER_ERROR,
