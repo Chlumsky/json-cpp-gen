@@ -25,5 +25,7 @@ public:
 
 private:
     const Type *type;
+    // Breaks infinite recursion if the alias refers to itself via template arguments, e.g. A = std::vector<A>
+    mutable bool resolving;
 
 };

@@ -215,6 +215,10 @@ int main(int argc, const char *const *argv) {
             fprintf(stderr, "Error: Type alias '%s' is not a simple type name\n", typeAlias.first.c_str());
             continue;
         }
+        if (!typeAlias.first.empty() && typeSet.find(typeAlias.first)) {
+            fprintf(stderr, "Error: Type alias '%s' conflicts with an existing type\n", typeAlias.first.c_str());
+            continue;
+        }
         if (!typeSet.addAlias(typeAlias.first, typeAlias.second)) {
             fprintf(stderr, "Error: Cyclic alias '%s', aborting\n", typeAlias.first.c_str());
             return -1;

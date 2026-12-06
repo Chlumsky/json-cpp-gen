@@ -10,6 +10,7 @@
 #include "container-templates/ObjectMapContainerTemplate.h"
 #include "container-templates/OptionalContainerTemplate.h"
 #include "HeaderParser.h"
+#include "Generator.h"
 
 static const UnqualifiedName stdNamespaceName("std");
 
@@ -105,21 +106,28 @@ const Type *TypeSet::find(const std::string &name) const {
 bool TypeSet::addAlias(const std::string &aliasName, const std::string &actualName) {
     if (aliasName.empty() || actualName.empty())
         return true;
+    bool simpleAlias = true;
     for (char c : actualName) {
         if (!(isNameChar(c) || c == ':')) {
-            // Not a simple lexical alias - create new alias type
-            if (SymbolPtr symbol = rootNamespace->establishSymbol(QualifiedName(aliasName), false)) {
-                symbol->type = std::unique_ptr<Type>(new TypeAlias(aliasName));
-                return true;
-            } else
-                return false;
+            simpleAlias = false;
+            break;
         }
     }
-    std::string &aliasValue = aliases[normalizeAbsoluteTypeName(aliasName)];
-    std::string normalizedActualName = normalizeAbsoluteTypeName(actualName);
-    if (&resolveAlias(normalizedActualName) == &aliasValue)
-        return false;
-    aliasValue = normalizedActualName;
+    if (simpleAlias) {
+        // Simple lexical alias - also applies to container template names
+        std::string &aliasValue = aliases[normalizeAbsoluteTypeName(aliasName)];
+        std::string normalizedActualName = normalizeAbsoluteTypeName(actualName);
+        if (&resolveAlias(normalizedActualName) == &aliasValue)
+            return false;
+        aliasValue = normalizedActualName;
+    }
+    // Alias type - its actual type is resolved during compile after input files are parsed
+    SymbolPtr symbol = rootNamespace->establishSymbol(QualifiedName(aliasName), false);
+    if (symbol && !symbol->type) {
+        TypeAlias *aliasType = new TypeAlias(Generator::safeName(aliasName));
+        symbol->type = std::unique_ptr<Type>(aliasType);
+        aliasTypes.emplace_back(aliasType, actualName);
+    }
     return true;
 }
 
@@ -177,6 +185,14 @@ const TypeSet::ContainerTemplateMap<const Type *> &TypeSet::containerTemplateMap
 }
 
 const Type *TypeSet::compile() {
+    // Resolve type aliases
+    for (const std::pair<TypeAlias *, std::string> &aliasType : aliasTypes) {
+        if (const Type *type = parseType(*this, aliasType.second)) {
+            if (!aliasType.first->finalize(type))
+                return aliasType.first;
+        }
+    }
+    aliasTypes.clear();
     int resultFlags;
     do { // Repeat in case of back and forth dependencies
         resultFlags = rootNamespace->compileTypes(&templateInstanceCache);

@@ -1,13 +1,13 @@
 
 #include "TypeAlias.h"
 
-TypeAlias::TypeAlias(const std::string &name) : Type(TypeName(name)), type(nullptr) { }
+TypeAlias::TypeAlias(const std::string &name) : Type(TypeName(name)), type(nullptr), resolving(false) { }
 
-TypeAlias::TypeAlias(std::string &&name) : Type(TypeName((std::string &&) name)), type(nullptr) { }
+TypeAlias::TypeAlias(std::string &&name) : Type(TypeName((std::string &&) name)), type(nullptr), resolving(false) { }
 
-TypeAlias::TypeAlias(const std::string &name, const Type *type) : Type(TypeName(name)), type(type) { }
+TypeAlias::TypeAlias(const std::string &name, const Type *type) : Type(TypeName(name)), type(type), resolving(false) { }
 
-TypeAlias::TypeAlias(std::string &&name, const Type *type) : Type(TypeName((std::string &&) name)), type(type) { }
+TypeAlias::TypeAlias(std::string &&name, const Type *type) : Type(TypeName((std::string &&) name)), type(type), resolving(false) { }
 
 std::string TypeAlias::generateParserFunctionBody(ParserGenerator *generator, const std::string &indent) const {
     return type ? type->generateParserFunctionBody(generator, indent) : std::string();
@@ -18,11 +18,25 @@ std::string TypeAlias::generateSerializerFunctionBody(SerializerGenerator *gener
 }
 
 bool TypeAlias::isIncomplete() const {
-    return !type;
+    if (!type)
+        return true;
+    if (resolving)
+        return false;
+    resolving = true;
+    bool incomplete = type->isIncomplete();
+    resolving = false;
+    return incomplete;
 }
 
 const Type *TypeAlias::actualType(TemplateInstanceCache *instanceCache) const {
-    return type ? type->actualType(instanceCache) : nullptr;
+    if (!type)
+        return nullptr;
+    if (resolving)
+        return this;
+    resolving = true;
+    const Type *actual = type->actualType(instanceCache);
+    resolving = false;
+    return actual;
 }
 
 const StringType *TypeAlias::stringType() const {

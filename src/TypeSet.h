@@ -52,6 +52,7 @@ private:
     ContainerTemplateMap<int> staticArrayContainerTemplates;
     ContainerTemplateMap<const Type *> objectMapContainerTemplates;
     std::map<std::string, std::string> aliases;
+    std::vector<std::pair<TypeAlias *, std::string> > aliasTypes;
 
     void addBasicType(const char *name, BasicType::Type type);
     void addStdBasicType(const char *name, BasicType::Type type);
