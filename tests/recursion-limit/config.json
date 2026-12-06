@@ -1,0 +1,32 @@
+{
+    "inputs": [
+        "@INPUTS_PATH@structures.h"
+    ],
+    "settings": {
+        "jsonIOMode": "NULL_TERMINATED_STRING",
+        "noThrow": false,
+        "strictSyntaxCheck": true,
+        "checkMissingKeys": true,
+        "checkRepeatingKeys": true,
+        "ignoreExtraKeys": false,
+        "recursionDepthLimit": 16
+    },
+    "parsers": [ {
+        "name": "recursion_limit::Parser",
+        "types": [
+            "recursion_limit::TreeNode",
+            "recursion_limit::ListNode"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "recursion_limit::Serializer",
+        "types": [
+            "recursion_limit::TreeNode",
+            "recursion_limit::ListNode"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ]
+}

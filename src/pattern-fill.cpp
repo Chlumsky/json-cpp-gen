@@ -25,6 +25,9 @@ std::string fillPattern(const std::string &pattern, const Replacer *replacers, i
             for (int i = 0; i < count; ++i) {
                 if (replacers[i].key == *cur) {
                     const char *src = replacers[i].value;
+                    // Separate "<:" which would be interpreted as digraph for "[" prior to C++11, e.g. std::vector<::Type>
+                    if (*src == ':' && !str.empty() && str.back() == '<')
+                        str.push_back(' ');
                     // Indent multiline value
                     if (isMultiline(src)) {
                         size_t indentLen = 0;

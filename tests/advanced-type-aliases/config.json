@@ -1,0 +1,45 @@
+{
+    "inputs": [
+        "@INPUTS_PATH@structures.h"
+    ],
+    "settings": {
+        "jsonIOMode": "NULL_TERMINATED_STRING",
+        "noThrow": false,
+        "strictSyntaxCheck": true,
+        "checkMissingKeys": true,
+        "checkRepeatingKeys": true,
+        "ignoreExtraKeys": false,
+        "checkIntegerOverflow": true,
+        "skipEmptyFields": true
+    },
+    "parsers": [ {
+        "name": "advanced_type_aliases::Parser",
+        "types": [
+            "advanced_type_aliases::MainStruct",
+            "IntVector",
+            "Matrix",
+            "Dict"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "advanced_type_aliases::Serializer",
+        "types": [
+            "advanced_type_aliases::MainStruct"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ],
+    "typeAliases": {
+        "String": "std::string",
+        "IntVector": "std::vector<int>",
+        "List": "std::vector",
+        "Text": "String",
+        "Dict": "std::map<String, IntVector>",
+        "Matrix": "float[2][2]",
+        "byte": "unsigned char",
+        "real": "double",
+        "Points": "std::vector<advanced_type_aliases::Point>"
+    }
+}

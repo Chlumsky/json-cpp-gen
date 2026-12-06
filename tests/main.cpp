@@ -11,6 +11,11 @@ void test_multipass_2();
 void test_multipass_3();
 void test_namespaces();
 void test_type_aliases();
+void test_advanced_type_aliases();
+void test_integer_limits();
+void test_recursion_limit();
+void test_header_syntax();
+void test_name_collisions();
 
 int main() {
     test_basic_case();
@@ -21,6 +26,11 @@ int main() {
     test_multipass_3();
     test_namespaces();
     test_type_aliases();
+    test_advanced_type_aliases();
+    test_integer_limits();
+    test_recursion_limit();
+    test_header_syntax();
+    test_name_collisions();
     if (testFailures)
         fprintf(stderr, "\nTESTS FAILED %d TIMES!\n", testFailures);
     else

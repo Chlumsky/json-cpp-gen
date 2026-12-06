@@ -1,0 +1,33 @@
+{
+    "inputs": [
+        "@INPUTS_PATH@structures.h"
+    ],
+    "settings": {
+        "jsonIOMode": "NULL_TERMINATED_STRING",
+        "noThrow": true,
+        "strictSyntaxCheck": true,
+        "checkMissingKeys": false,
+        "checkRepeatingKeys": true,
+        "ignoreExtraKeys": false,
+        "skipEmptyFields": true,
+        "recursionDepthLimit": 64
+    },
+    "parsers": [ {
+        "name": "name_collisions::Parser",
+        "types": [
+            "Root",
+            "parseFoo"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "name_collisions::Serializer",
+        "types": [
+            "Root",
+            "parseFoo"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ]
+}

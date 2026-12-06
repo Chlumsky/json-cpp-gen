@@ -16,6 +16,11 @@ include(multipass-2/multipass-2.cmake)
 include(multipass-3/multipass-3.cmake)
 include(namespaces/namespaces.cmake)
 include(type-aliases/type-aliases.cmake)
+include(advanced-type-aliases/advanced-type-aliases.cmake)
+include(integer-limits/integer-limits.cmake)
+include(recursion-limit/recursion-limit.cmake)
+include(header-syntax/header-syntax.cmake)
+include(name-collisions/name-collisions.cmake)
 
 list(APPEND TEST_FILES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 
