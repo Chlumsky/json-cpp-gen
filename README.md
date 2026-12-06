@@ -104,11 +104,11 @@ for the [`ConfigurationParser`](generated/ConfigurationParser.h) class.
     - Custom string, array, object, and optional types if defined in the configuration file, see [below](#Custom-types)
 - Namespaces
 - Structure inheritance (basic support)
+- Custom JSON names of structure members and enumeration values
 - Full UTF-8 & UTF-16 support in JSON
 
 Currently **NOT** supported but planned features:
 - Omitting specific member variables from parsing and serialization
-- Structure members under different name in JSON
 - Classes - currently ignored due to their data being typically private
 
 What will (probably) never be supported:

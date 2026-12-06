@@ -193,6 +193,7 @@ static bool loadConfiguration(Configuration &config, const AbsPath &filePath, co
     transprepend(config.parsers, base.parsers);
     transprepend(config.serializers, base.serializers);
     config.typeAliases.insert(base.typeAliases.begin(), base.typeAliases.end()); // does not overwrite this file's entries
+    config.nameAliases.insert(base.nameAliases.begin(), base.nameAliases.end());
     transprepend(config.signedIntegerTypes, base.signedIntegerTypes);
     transprepend(config.unsignedIntegerTypes, base.unsignedIntegerTypes);
     transprepend(config.stringTypes, base.stringTypes);
@@ -311,6 +312,14 @@ int main(int argc, const char *const *argv) {
         }
     }
 
+    // NAME ALIASES
+    for (const std::map<std::string, std::string>::value_type &nameAlias : config.nameAliases) {
+        if (nameAlias.second.find('\0') != std::string::npos) {
+            fprintf(stderr, "Error: Name alias of '%s' contains a null character, aborting\n", nameAlias.first.c_str());
+            return -1;
+        }
+    }
+
     // INPUT SOURCE FILES
     LineEndingStats lineEndingStats;
     int totalParserPasses = 0;
@@ -363,7 +372,7 @@ int main(int argc, const char *const *argv) {
 
     // OUTPUT PARSERS
     for (const Configuration::GeneratorDef &parserDef : config.parsers) {
-        ParserGenerator parserGen(parserDef.name, stringType, config.settings);
+        ParserGenerator parserGen(parserDef.name, stringType, config.settings, config.nameAliases);
         AbsPath headerPath = configPath+parserDef.headerOutput;
         AbsPath sourcePath = configPath+parserDef.sourceOutput;
         if (parserDef.replacementIncludes.empty()) {
@@ -376,14 +385,19 @@ int main(int argc, const char *const *argv) {
                 parserGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
         }
         // TODO baseClass
-        for (const std::string &typeName : parserDef.types) {
-            if (const Type *type = parseType(typeSet, typeName)) {
-                if (!type->isIncomplete())
-                    parserGen.generateParserFunction(type);
-                else
-                    fprintf(stderr, "Error: Type '%s' is incomplete, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
-            } else
-                fprintf(stderr, "Error: Type '%s' not found, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
+        try {
+            for (const std::string &typeName : parserDef.types) {
+                if (const Type *type = parseType(typeSet, typeName)) {
+                    if (!type->isIncomplete())
+                        parserGen.generateParserFunction(type);
+                    else
+                        fprintf(stderr, "Error: Type '%s' is incomplete, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
+                } else
+                    fprintf(stderr, "Error: Type '%s' not found, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
+            }
+        } catch (const Generator::JsonNameCollisionError &error) {
+            fprintf(stderr, "Error: JSON name \"%s\" of '%s::%s' is not unique, aborting\n", error.aliasedName.first.c_str(), error.parentType->name().body().c_str(), error.aliasedName.second.c_str());
+            return -1;
         }
         std::string header = Generator::translateIndentation(parserGen.generateHeader(), config.settings.cppIndentation);
         std::string source = Generator::translateIndentation(parserGen.generateSource(headerPath-sourcePath), config.settings.cppIndentation);
@@ -399,7 +413,7 @@ int main(int argc, const char *const *argv) {
 
     // OUTPUT SERIALIZERS
     for (const Configuration::GeneratorDef &serializerDef : config.serializers) {
-        SerializerGenerator serializerGen(serializerDef.name, stringType, config.settings);
+        SerializerGenerator serializerGen(serializerDef.name, stringType, config.settings, config.nameAliases);
         AbsPath headerPath = configPath+serializerDef.headerOutput;
         AbsPath sourcePath = configPath+serializerDef.sourceOutput;
         if (serializerDef.replacementIncludes.empty()) {
@@ -412,14 +426,19 @@ int main(int argc, const char *const *argv) {
                 serializerGen.addTypeInclude(*include.c_str() == '<' || *include.c_str() == '"' ? include : "\""+(configPath+include-headerPath)+"\"");
         }
         // TODO baseClass
-        for (const std::string &typeName : serializerDef.types) {
-            if (const Type *type = parseType(typeSet, typeName)) {
-                if (!type->isIncomplete())
-                    serializerGen.generateSerializerFunction(type);
-                else
-                    fprintf(stderr, "Error: Type '%s' is incomplete, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
-            } else
-                fprintf(stderr, "Error: Type '%s' not found, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
+        try {
+            for (const std::string &typeName : serializerDef.types) {
+                if (const Type *type = parseType(typeSet, typeName)) {
+                    if (!type->isIncomplete())
+                        serializerGen.generateSerializerFunction(type);
+                    else
+                        fprintf(stderr, "Error: Type '%s' is incomplete, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
+                } else
+                    fprintf(stderr, "Error: Type '%s' not found, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
+            }
+        } catch (const Generator::JsonNameCollisionError &error) {
+            fprintf(stderr, "Error: JSON name \"%s\" of '%s::%s' is not unique, aborting\n", error.aliasedName.first.c_str(), error.parentType->name().body().c_str(), error.aliasedName.second.c_str());
+            return -1;
         }
         std::string header = Generator::translateIndentation(serializerGen.generateHeader(), config.settings.cppIndentation);
         std::string source = Generator::translateIndentation(serializerGen.generateSource(headerPath-sourcePath), config.settings.cppIndentation);

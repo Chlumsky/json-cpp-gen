@@ -1,0 +1,43 @@
+{
+    "inputs": [
+        "@INPUTS_PATH@structures.h"
+    ],
+    "settings": {
+        "strictSyntaxCheck": true,
+        "checkMissingKeys": true,
+        "checkRepeatingKeys": true,
+        "ignoreExtraKeys": false,
+        "escapeForwardSlash": true
+    },
+    "nameAliases": {
+        "RED": "red",
+        "GREEN": "green",
+        "DARK_BLUE": "unused",
+        "name_aliases::Color::DARK_BLUE": "dark blue",
+        "CIRCLE": "circle",
+        "name_aliases::Shape::SQUARE": "square",
+        "name_aliases::Base::bProtected": "protected",
+        "name_aliases::Override::bProtected": "overridden",
+        "shared": "common",
+        "name_aliases::Derived::valueWithDashes": "value-with-dashes",
+        "x": "X",
+        "name_aliases::Main::special": "quote\" backslash\\ slash/ ctrl\t\u0001 \u00e9 ??= end",
+        "name_aliases::Main::empty": ""
+    },
+    "parsers": [ {
+        "name": "name_aliases::Parser",
+        "types": [
+            "name_aliases::Main"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "name_aliases::Serializer",
+        "types": [
+            "name_aliases::Main"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ]
+}

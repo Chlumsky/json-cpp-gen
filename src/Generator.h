@@ -14,18 +14,31 @@
 class Generator {
 
 public:
-    Generator(const std::string &className, const StringType *stringType, const Settings &settings);
+    /// Pairs of JSON and C++ names within a single type that are changed by name aliases
+    typedef std::vector<std::pair<std::string, std::string> > AliasedNames;
+
+    struct JsonNameCollisionError {
+        const Type *parentType;
+        std::pair<std::string, std::string> aliasedName;
+
+        inline JsonNameCollisionError(const Type *parentType, const std::pair<std::string, std::string> &aliasedName) : parentType(parentType), aliasedName(aliasedName) { }
+    };
+
+    Generator(const std::string &className, const StringType *stringType, const Settings &settings, const std::map<std::string, std::string> &nameAliases);
     void addTypeInclude(const std::string &includeAddress);
     void addFeature(unsigned featureBit);
-    std::string getJsonMemberNameLiteral(const std::string &memberName) const;
-    std::string getJsonEnumValueLiteral(const std::string &enumValue) const;
     void resolveVirtualTypename(const Type *type, const Type *parentType, const std::string &memberName);
     inline const StringType *stringType() const { return mStringType; }
     inline const Settings &settings() const { return mSettings; }
+    std::string jsonName(const Type *parentType, const std::string &name, const Type *origin = nullptr) const;
 
+    static const std::string &cppName(const AliasedNames &aliasedNames, const std::string &jsonName);
     static std::string safeName(const std::string &name);
     static std::string charLiteral(char c);
+    static std::string stringLiteral(const std::string &str);
     static std::string translateIndentation(std::string &&code, const std::string &indentation);
+    // Throws JsonNameCollisionError
+    static void checkJsonNameCollisions(const Type *parentType, const AliasedNames &aliasedNames, const std::vector<std::string> &jsonNames);
 
 protected:
     struct Function {
@@ -57,5 +70,6 @@ protected:
 private:
     const StringType *mStringType;
     Settings mSettings;
+    std::map<std::string, std::string> nameAliases;
 
 };

@@ -25,7 +25,7 @@ public:
     static const unsigned FEATURE_SERIALIZE_DOUBLE;
     static const unsigned FEATURE_SERIALIZE_LONG_DOUBLE;
 
-    explicit SerializerGenerator(const std::string &className, const StringType *stringType = &StringType::STD_STRING, const Settings &settings = Settings());
+    explicit SerializerGenerator(const std::string &className, const StringType *stringType = &StringType::STD_STRING, const Settings &settings = Settings(), const std::map<std::string, std::string> &nameAliases = std::map<std::string, std::string>());
     void generateSerializerFunction(const Type *type);
     std::string generateSerializerFunctionCall(const Type *type, const std::string &inputArg);
     std::string generateValueSerialization(const Type *type, const std::string &inputArg, const std::string &indent);
@@ -34,5 +34,8 @@ public:
     std::string generateHeader();
     std::string generateSource();
     std::string generateSource(const std::string &relativeHeaderAddress);
+
+    /// Returns str as a JSON string (with quotes), escaped the same way as by the generated writeEscaped
+    std::string jsonString(const std::string &str) const;
 
 };

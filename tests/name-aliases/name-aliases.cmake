@@ -1,0 +1,5 @@
+set(INPUTS_PATH ${CMAKE_CURRENT_LIST_DIR}/)
+set(GEN_OUT_PATH ${GEN_ROOT}/name-aliases/)
+set(INPUTS_LIST ${INPUTS_PATH}structures.h)
+list(APPEND TEST_FILES ${INPUTS_PATH}name-aliases.cpp)
+include(${CMAKE_CURRENT_LIST_DIR}/../setup-case.cmake)

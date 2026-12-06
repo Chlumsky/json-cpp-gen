@@ -157,7 +157,7 @@ std::string ParserGenerator::generateMatchKeyword(const char *keyword) {
     return expr;
 }
 
-ParserGenerator::ParserGenerator(const std::string &className, const StringType *stringType, const Settings &settings) : Generator(className, stringType, settings) { }
+ParserGenerator::ParserGenerator(const std::string &className, const StringType *stringType, const Settings &settings, const std::map<std::string, std::string> &nameAliases) : Generator(className, stringType, settings, nameAliases) { }
 
 void ParserGenerator::generateParserFunction(const Type *type) {
     if (type) {

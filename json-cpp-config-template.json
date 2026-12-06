@@ -43,6 +43,9 @@
     "typeAliases": {
         "String": "std::string"
     },
+    "nameAliases": {
+        "MyStructure::_protected": "protected"
+    },
     "signedIntegerTypes": [ "int32" ],
     "unsignedIntegerTypes": [ "uint32" ],
     "stringTypes": [ {

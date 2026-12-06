@@ -50,7 +50,7 @@ public:
 
     static std::string generateMatchKeyword(const char *keyword);
 
-    explicit ParserGenerator(const std::string &className, const StringType *stringType = &StringType::STD_STRING, const Settings &settings = Settings());
+    explicit ParserGenerator(const std::string &className, const StringType *stringType = &StringType::STD_STRING, const Settings &settings = Settings(), const std::map<std::string, std::string> &nameAliases = std::map<std::string, std::string>());
     void generateParserFunction(const Type *type);
     std::string generateParserFunctionCall(const Type *type, const std::string &outputArg);
     std::string generateValueParse(const Type *type, const std::string &outputArg, const std::string &indent);

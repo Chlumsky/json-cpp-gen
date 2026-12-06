@@ -18,7 +18,7 @@ static std::string hexUint8(unsigned char x) {
     return std::string(buffer);
 }
 
-SerializerGenerator::SerializerGenerator(const std::string &className, const StringType *stringType, const Settings &settings) : Generator(className, stringType, settings) { }
+SerializerGenerator::SerializerGenerator(const std::string &className, const StringType *stringType, const Settings &settings, const std::map<std::string, std::string> &nameAliases) : Generator(className, stringType, settings, nameAliases) { }
 
 void SerializerGenerator::generateSerializerFunction(const Type *type) {
     if (type) {
@@ -252,4 +252,33 @@ std::string SerializerGenerator::generateSource(const std::string &relativeHeade
     }
     code += endNamespace();
     return code;
+}
+
+std::string SerializerGenerator::jsonString(const std::string &str) const {
+    std::string jsonString("\"");
+    for (char c : str) {
+        switch (c) {
+            case '\b': jsonString += "\\b"; break;
+            case '\f': jsonString += "\\f"; break;
+            case '\n': jsonString += "\\n"; break;
+            case '\r': jsonString += "\\r"; break;
+            case '\t': jsonString += "\\t"; break;
+            case '/':
+                if (settings().escapeForwardSlash)
+                    jsonString.push_back('\\');
+                jsonString.push_back(c);
+                break;
+            case '"': case '\\':
+                jsonString.push_back('\\');
+                jsonString.push_back(c);
+                break;
+            default:
+                if ((unsigned char) c < 0x20)
+                    jsonString += "\\u00"+hexUint8((unsigned char) c);
+                else
+                    jsonString.push_back(c);
+        }
+    }
+    jsonString.push_back('"');
+    return jsonString;
 }

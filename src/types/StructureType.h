@@ -30,10 +30,11 @@ private:
     struct Member {
         const Type *type;
         std::string name;
+        const StructureType *origin;
 
-        inline Member() : type(nullptr) { }
-        inline Member(const Type *type, const std::string &name) : type(type), name(name) { }
-        inline Member(const Type *type, std::string &&name) : type(type), name((std::string &&) name) { }
+        inline Member() : type(nullptr), origin(nullptr) { }
+        inline Member(const Type *type, const std::string &name, const StructureType *origin) : type(type), name(name), origin(origin) { }
+        inline Member(const Type *type, std::string &&name, const StructureType *origin) : type(type), name((std::string &&) name), origin(origin) { }
     };
 
     std::vector<const Type *> baseTypes;

@@ -68,6 +68,9 @@ std::unique_ptr<StringSwitchTree> StringSwitchTree::build(const std::string *lab
             maxVariancePos = LENGTH_SWITCH_MARKER;
         }
     }
+    // If no switch splits the labels, they are all identical and would cause infinite recursion
+    if (maxVariance <= 1)
+        return nullptr;
 
     // Build subtrees
     if (maxVariancePos >= 0) {

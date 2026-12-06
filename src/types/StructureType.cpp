@@ -10,11 +10,12 @@
 class StructureType::ParserSwitchTreeCaseGenerator : public ParserGenerator::SwitchTreeCaseGenerator {
 
 public:
-    inline ParserSwitchTreeCaseGenerator(const StructureType *parent, std::vector<bool> &optionalMembers) : parent(parent), optionalMembers(optionalMembers), i(0) { }
+    inline ParserSwitchTreeCaseGenerator(const StructureType *parent, const Generator::AliasedNames &aliasedNames, std::vector<bool> &optionalMembers) : parent(parent), aliasedNames(aliasedNames), optionalMembers(optionalMembers), i(0) { }
     virtual std::string operator()(ParserGenerator *parserGenerator, const std::string &caseLabel, const StringType *valueType, const char *value, int knownMinLength, const std::string &indent) override;
 
 private:
     const StructureType *parent;
+    const Generator::AliasedNames &aliasedNames;
     std::vector<bool> &optionalMembers;
     int i;
 
@@ -29,11 +30,12 @@ static std::string hexUint32(unsigned long x) {
 }
 
 std::string StructureType::ParserSwitchTreeCaseGenerator::operator()(ParserGenerator *parserGenerator, const std::string &caseLabel, const StringType *valueType, const char *value, int, const std::string &indent) {
-    const Type *memberType = parent->findMember(caseLabel);
+    const std::string &memberName = Generator::cppName(aliasedNames, caseLabel);
+    const Type *memberType = parent->findMember(memberName);
     if (memberType->name().substance() == TypeName::VIRTUAL)
-        parserGenerator->resolveVirtualTypename(memberType, parent, caseLabel);
+        parserGenerator->resolveVirtualTypename(memberType, parent, memberName);
     std::string body;
-    body += indent+"if ("+valueType->generateEqualsStringLiteral(indent+"\t", value, parserGenerator->getJsonMemberNameLiteral(caseLabel).c_str())+") {\n";
+    body += indent+"if ("+valueType->generateEqualsStringLiteral(indent+"\t", value, Generator::stringLiteral(caseLabel).c_str())+") {\n";
     if (parserGenerator->settings().checkMissingKeys || parserGenerator->settings().checkRepeatingKeys) {
         std::string checkBits = "doneKeys["+std::to_string(i/32)+"]";
         std::string checkMask = hexUint32(1ul<<(i%32));
@@ -47,10 +49,10 @@ std::string StructureType::ParserSwitchTreeCaseGenerator::operator()(ParserGener
         ++i;
     }
     if (parserGenerator->settings().noThrow) {
-        body += indent+"\tif (Error error = "+parserGenerator->generateParserFunctionCall(memberType, "value."+caseLabel)+")\n";
+        body += indent+"\tif (Error error = "+parserGenerator->generateParserFunctionCall(memberType, "value."+memberName)+")\n";
         body += indent+"\t\treturn error;\n";
     } else {
-        body += indent+"\t"+parserGenerator->generateParserFunctionCall(memberType, "value."+caseLabel)+";\n";
+        body += indent+"\t"+parserGenerator->generateParserFunctionCall(memberType, "value."+memberName)+";\n";
     }
     body += indent+"\tcontinue;\n";
     body += indent+"}\n";
@@ -87,10 +89,15 @@ std::string StructureType::generateParserFunctionBody(ParserGenerator *generator
     body += indent+"\t\t"+generator->generateErrorStatement(ParserGenerator::Error::JSON_SYNTAX_ERROR)+";\n";
     if (!orderedMembers.empty()) {
         std::vector<std::string> labels;
+        Generator::AliasedNames aliasedNames;
         labels.reserve(orderedMembers.size());
-        for (const Member &member : orderedMembers)
-            labels.push_back(member.name);
-        ParserSwitchTreeCaseGenerator switchTreeCaseGenerator(this, optionalMembers);
+        for (const Member &member : orderedMembers) {
+            labels.push_back(generator->jsonName(this, member.name, member.origin));
+            if (labels.back() != member.name)
+                aliasedNames.emplace_back(labels.back(), member.name);
+        }
+        Generator::checkJsonNameCollisions(this, aliasedNames, labels);
+        ParserSwitchTreeCaseGenerator switchTreeCaseGenerator(this, aliasedNames, optionalMembers);
         body += generator->generateSwitchTree(&switchTreeCaseGenerator, StringSwitchTree::build(labels.data(), labels.size()).get(), generator->stringType(), ParserGenerator::COMMON_STRING_BUFFER, indent+"\t");
     }
     if (generator->settings().ignoreExtraKeys) {
@@ -135,10 +142,20 @@ std::string StructureType::generateParserFunctionBody(ParserGenerator *generator
 std::string StructureType::generateSerializerFunctionBody(SerializerGenerator *generator, const std::string &indent) const {
     if (orderedMembers.empty())
         return indent+generator->stringType()->generateAppendStringLiteral(indent, SerializerGenerator::OUTPUT_STRING, "\"{}\"")+";\n";
+    std::vector<std::string> jsonNames;
+    Generator::AliasedNames aliasedNames;
+    jsonNames.reserve(orderedMembers.size());
+    for (const Member &member : orderedMembers) {
+        jsonNames.push_back(generator->jsonName(this, member.name, member.origin));
+        if (jsonNames.back() != member.name)
+            aliasedNames.emplace_back(jsonNames.back(), member.name);
+    }
+    Generator::checkJsonNameCollisions(this, aliasedNames, jsonNames);
     std::string body;
     bool first = true;
     bool maybeFirst = false;
-    for (const Member &member : orderedMembers) {
+    for (size_t i = 0; i < orderedMembers.size(); ++i) {
+        const Member &member = orderedMembers[i];
         if (member.type->name().substance() == TypeName::VIRTUAL)
             generator->resolveVirtualTypename(member.type, this, member.name);
         const OptionalContainerType *optionalMemberType = nullptr;
@@ -159,13 +176,7 @@ std::string StructureType::generateSerializerFunctionBody(SerializerGenerator *g
             memberSerialization = generator->generateValueSerialization(member.type, "value."+member.name, subIndent);
         if (maybeFirst && !first)
             body += subIndent+"if (prev) { "+generator->stringType()->generateAppendChar(subIndent+"\t", SerializerGenerator::OUTPUT_STRING, "','")+"; }\n";
-        std::string jsonNameLiteral = generator->getJsonMemberNameLiteral(member.name);
-        std::string appendedLiteral = std::string("\"")+(maybeFirst ? "" : first ? "{" : ",")+"\\\"";
-        if (jsonNameLiteral.size() >= 2 && jsonNameLiteral.front() == '"' && jsonNameLiteral.back() == '"') {
-            appendedLiteral += jsonNameLiteral.substr(1, jsonNameLiteral.size()-2);
-        } else
-            appendedLiteral += "\" "+jsonNameLiteral+" \"";
-        appendedLiteral += +"\\\":\"";
+        std::string appendedLiteral = Generator::stringLiteral((maybeFirst ? "" : first ? "{" : ",")+generator->jsonString(jsonNames[i])+":");
         body += subIndent+generator->stringType()->generateAppendStringLiteral(subIndent, SerializerGenerator::OUTPUT_STRING, appendedLiteral.c_str())+";\n";
         body += memberSerialization;
         if (optionalMemberType) {
@@ -208,7 +219,7 @@ bool StructureType::addMember(const Type *type, const std::string &name) {
     if (it != members.end())
         return false;
     members.insert(it, std::make_pair(name, type));
-    orderedMembers.emplace_back(type, name);
+    orderedMembers.emplace_back(type, name, this);
     return true;
 }
 
@@ -267,7 +278,7 @@ int StructureType::compile(TemplateInstanceCache *instanceCache) {
                     const Type *actualBaseMemberType = baseMember.type->actualType(instanceCache);
                     if (findMember(baseMember.name)) {  // member shadowing
                         if (baseMember.name.find_last_of(':') == std::string::npos) // skip if already inherited from common base
-                            fullOrderedMembers.emplace_back(actualBaseMemberType, baseStructType->name().body()+"::"+baseMember.name);
+                            fullOrderedMembers.emplace_back(actualBaseMemberType, baseStructType->name().body()+"::"+baseMember.name, baseMember.origin);
                     } else
                         fullOrderedMembers.push_back(baseMember);
                 }
