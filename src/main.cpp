@@ -58,6 +58,14 @@ static const ArrayContainerTemplate *findArrayContainerTemplate(const TypeSet &t
     return nullptr;
 }
 
+static bool validateClassName(const std::string &name) {
+    for (char c : name) {
+        if (isWhitespace(c))
+            return false;
+    }
+    return QualifiedName::validate(name);
+}
+
 static int lineAtPosition(const std::string &str, int position) {
     int line = 1;
     for (char c : str) {
@@ -136,6 +144,20 @@ int main(int argc, const char *const *argv) {
         return 0;
     }
 
+    // Validate output class names
+    for (const Configuration::GeneratorDef &parserDef : config.parsers) {
+        if (!validateClassName(parserDef.name)) {
+            fprintf(stderr, "Error: Parser class name '%s' is not a valid identifier\n", parserDef.name.c_str());
+            return -1;
+        }
+    }
+    for (const Configuration::GeneratorDef &serializerDef : config.serializers) {
+        if (!validateClassName(serializerDef.name)) {
+            fprintf(stderr, "Error: Serializer class name '%s' is not a valid identifier\n", serializerDef.name.c_str());
+            return -1;
+        }
+    }
+
     TypeSet typeSet;
     { // CUSTOM TYPE DEFINITIONS
         for (const std::string &signedIntegerTypeName : config.signedIntegerTypes) {
@@ -162,31 +184,24 @@ int main(int argc, const char *const *argv) {
                     typeSet.root().establishSymbol(QualifiedName(fixedStringDef.name), false)->type = std::unique_ptr<Type>(new ConstStringType(Generator::safeName(fixedStringDef.name), dynamicStringType, fixedStringDef.api));
                 else
                     fprintf(stderr, "Error: Fixed string type '%s' is not a simple type name\n", fixedStringDef.name.c_str());
-            }
-            else {
+            } else
                 fprintf(stderr, "Error: String type '%s' not found, skipping fixed string type '%s'\n", fixedStringDef.stringType.c_str(), fixedStringDef.name.c_str());
-                continue;
-            }
         }
         for (const Configuration::ArrayContainerDef &arrayContainerDef : config.arrayContainerTypes)
             typeSet.addContainerTemplate(std::unique_ptr<ContainerTemplate<> >(new ArrayContainerTemplate(Generator::safeName(arrayContainerDef.name), arrayContainerDef.api)));
         for (const Configuration::FixedArrayContainerDef &fixedArrayContainerDef : config.fixedArrayContainerTypes) {
             if (const ArrayContainerTemplate *arrayContainerTemplate = findArrayContainerTemplate(typeSet, fixedArrayContainerDef.arrayContainerType))
                 typeSet.addContainerTemplate(std::unique_ptr<ContainerTemplate<> >(new FixedArrayContainerTemplate(Generator::safeName(fixedArrayContainerDef.name), arrayContainerTemplate, fixedArrayContainerDef.api)));
-            else {
+            else
                 fprintf(stderr, "Error: Array container type '%s' not found, skipping fixed array container type '%s'\n", fixedArrayContainerDef.arrayContainerType.c_str(), fixedArrayContainerDef.name.c_str());
-                continue;
-            }
         }
         for (const Configuration::StaticArrayContainerDef &staticArrayContainerDef : config.staticArrayContainerTypes)
             typeSet.addContainerTemplate(std::unique_ptr<ContainerTemplate<int> >(new StaticArrayContainerTemplate(Generator::safeName(staticArrayContainerDef.name), staticArrayContainerDef.api)));
         for (const Configuration::ObjectContainerDef &objectContainerDef : config.objectContainerTypes) {
             if (const Type *keyType = typeSet.find(objectContainerDef.keyType))
                 typeSet.addContainerTemplate(std::unique_ptr<ContainerTemplate<> >(new ObjectContainerTemplate(Generator::safeName(objectContainerDef.name), keyType, objectContainerDef.api)));
-            else {
+            else
                 fprintf(stderr, "Error: Key type '%s' not found, skipping object container type '%s'\n", objectContainerDef.keyType.c_str(), objectContainerDef.name.c_str());
-                continue;
-            }
         }
         for (const Configuration::ObjectMapContainerDef &objectMapContainerDef : config.objectMapContainerTypes)
             typeSet.addContainerTemplate(std::unique_ptr<ContainerTemplate<const Type *> >(new ObjectMapContainerTemplate(Generator::safeName(objectMapContainerDef.name), objectMapContainerDef.api)));
@@ -196,6 +211,10 @@ int main(int argc, const char *const *argv) {
 
     // TYPE ALIASES
     for (const std::map<std::string, std::string>::value_type &typeAlias : config.typeAliases) {
+        if (!typeAlias.first.empty() && !QualifiedName::validate(typeAlias.first)) {
+            fprintf(stderr, "Error: Type alias '%s' is not a simple type name\n", typeAlias.first.c_str());
+            continue;
+        }
         if (!typeSet.addAlias(typeAlias.first, typeAlias.second)) {
             fprintf(stderr, "Error: Cyclic alias '%s', aborting\n", typeAlias.first.c_str());
             return -1;
@@ -244,7 +263,7 @@ int main(int argc, const char *const *argv) {
     // STRING TYPE DEFINITION
     const StringType *stringType = findStringType(typeSet, config.stringType);
     if (!stringType) {
-        fprintf(stderr, "Error: String type '%s' not found, aborting", config.stringType.c_str());
+        fprintf(stderr, "Error: String type '%s' not found, aborting\n", config.stringType.c_str());
         return -1;
     }
     if (stringType->name().body() == "std::string" && stringType->name().suffix().empty() && !containsString(config.includes, "<string>")) {
@@ -268,9 +287,12 @@ int main(int argc, const char *const *argv) {
         }
         // TODO baseClass
         for (const std::string &typeName : parserDef.types) {
-            if (const Type *type = parseType(typeSet, typeName))
-                parserGen.generateParserFunction(type);
-            else
+            if (const Type *type = parseType(typeSet, typeName)) {
+                if (!type->isIncomplete())
+                    parserGen.generateParserFunction(type);
+                else
+                    fprintf(stderr, "Error: Type '%s' is incomplete, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
+            } else
                 fprintf(stderr, "Error: Type '%s' not found, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
         }
         std::string header = Generator::translateIndentation(parserGen.generateHeader(), config.settings.cppIndentation);
@@ -301,9 +323,12 @@ int main(int argc, const char *const *argv) {
         }
         // TODO baseClass
         for (const std::string &typeName : serializerDef.types) {
-            if (const Type *type = parseType(typeSet, typeName))
-                serializerGen.generateSerializerFunction(type);
-            else
+            if (const Type *type = parseType(typeSet, typeName)) {
+                if (!type->isIncomplete())
+                    serializerGen.generateSerializerFunction(type);
+                else
+                    fprintf(stderr, "Error: Type '%s' is incomplete, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
+            } else
                 fprintf(stderr, "Error: Type '%s' not found, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
         }
         std::string header = Generator::translateIndentation(serializerGen.generateHeader(), config.settings.cppIndentation);

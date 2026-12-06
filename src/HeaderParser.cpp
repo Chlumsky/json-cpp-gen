@@ -477,7 +477,8 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
     }
     if (!pass.namesOnly() && !isClass)
         structType->completeMembers();
-    assert(structType == (symbol ? symbol->type.get() : nullptr));
+    // Classes are ignored but their symbol may already hold a structure type from a forward declaration with the struct keyword
+    assert(isClass ? !structType : structType == symbol->type.get());
     return symbol;
 }
 

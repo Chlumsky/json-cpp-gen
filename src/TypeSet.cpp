@@ -97,6 +97,8 @@ Namespace &TypeSet::root() {
 }
 
 const Type *TypeSet::find(const std::string &name) const {
+    if (!QualifiedName::validate(name))
+        return nullptr;
     return symbolType(rootNamespace->findSymbol(QualifiedName(name), false));
 }
 

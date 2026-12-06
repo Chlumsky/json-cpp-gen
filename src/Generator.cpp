@@ -101,8 +101,12 @@ std::string Generator::endNamespace() const {
 }
 
 static bool matchSubstr(const std::string &str, size_t pos, const char *needle) {
-    while (pos < str.size() && *needle && str[pos++] == *needle++);
-    return !*needle;
+    while (*needle) {
+        if (!(pos < str.size() && str[pos] == *needle))
+            return false;
+        ++pos, ++needle;
+    }
+    return true;
 }
 
 // Identifiers declared by generated code in scopes where names of user types or enumerators may also appear
