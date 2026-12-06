@@ -228,28 +228,28 @@ std::string BasicType::generateParserFunctionBody(ParserGenerator *generator, co
             );
         // Floating point types
         case FLOAT:
-            generator->addFeature(Generator::FEATURE_CSTDLIB);
+            generator->addFeature(ParserGenerator::FEATURE_READ_FLOAT);
             return (
                 indent+"char *end;\n"+
-                indent+"value = strtof(cur, &end);\n"+
+                indent+"value = JSON_CPP_READ_FLOAT(cur, &end);\n"+
                 indent+"if (end == cur)\n"+
                 indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n"+
                 indent+"cur = end;\n"
             );
         case DOUBLE:
-            generator->addFeature(Generator::FEATURE_CSTDLIB);
+            generator->addFeature(ParserGenerator::FEATURE_READ_DOUBLE);
             return (
                 indent+"char *end;\n"+
-                indent+"value = strtod(cur, &end);\n"+
+                indent+"value = JSON_CPP_READ_DOUBLE(cur, &end);\n"+
                 indent+"if (end == cur)\n"+
                 indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n"+
                 indent+"cur = end;\n"
             );
         case LONG_DOUBLE:
-            generator->addFeature(Generator::FEATURE_CSTDLIB);
+            generator->addFeature(ParserGenerator::FEATURE_READ_LONG_DOUBLE);
             return (
                 indent+"char *end;\n"+
-                indent+"value = strtold(cur, &end);\n"+
+                indent+"value = JSON_CPP_READ_LONG_DOUBLE(cur, &end);\n"+
                 indent+"if (end == cur)\n"+
                 indent+"\t"+generator->generateErrorStatement(ParserGenerator::Error::TYPE_MISMATCH)+";\n"+
                 indent+"cur = end;\n"

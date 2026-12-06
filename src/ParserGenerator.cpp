@@ -6,6 +6,9 @@ FOR_PARSER_ERRORS(PARSER_GENERATOR_ERROR_STR_INSTANTIATE)
 
 const unsigned ParserGenerator::FEATURE_READ_SIGNED = 0x0100;
 const unsigned ParserGenerator::FEATURE_READ_UNSIGNED = 0x0200;
+const unsigned ParserGenerator::FEATURE_READ_FLOAT = 0x1000;
+const unsigned ParserGenerator::FEATURE_READ_DOUBLE = 0x2000;
+const unsigned ParserGenerator::FEATURE_READ_LONG_DOUBLE = 0x4000;
 
 static constexpr const char *const COMMON_FUNCTION_IMPL_NO_THROW =
 R"($::$(const char *str) : cur(str) { }
@@ -337,9 +340,26 @@ std::string ParserGenerator::generateSource(const std::string &relativeHeaderAdd
     std::string code;
     code += "\n";
     code += signature;
-    if (featureBits&FEATURE_CSTDLIB)
-        code += "#include <cstdlib>\n";
     code += "#include \""+relativeHeaderAddress+"\"\n\n";
+
+    if (featureBits&FEATURE_READ_FLOAT) {
+        code += "#ifndef JSON_CPP_READ_FLOAT\n";
+        code += "#include <cstdlib>\n";
+        code += "#define JSON_CPP_READ_FLOAT(str, endPtr) strtof(str, endPtr)\n";
+        code += "#endif\n\n";
+    }
+    if (featureBits&FEATURE_READ_DOUBLE) {
+        code += "#ifndef JSON_CPP_READ_DOUBLE\n";
+        code += "#include <cstdlib>\n";
+        code += "#define JSON_CPP_READ_DOUBLE(str, endPtr) strtod(str, endPtr)\n";
+        code += "#endif\n\n";
+    }
+    if (featureBits&FEATURE_READ_LONG_DOUBLE) {
+        code += "#ifndef JSON_CPP_READ_LONG_DOUBLE\n";
+        code += "#include <cstdlib>\n";
+        code += "#define JSON_CPP_READ_LONG_DOUBLE(str, endPtr) strtold(str, endPtr)\n";
+        code += "#endif\n\n";
+    }
 
     if ((featureBits&(FEATURE_READ_SIGNED|FEATURE_READ_UNSIGNED)) && settings().checkIntegerOverflow) {
         code += "#ifndef JSON_CPP_MAX_INTEGER\n";

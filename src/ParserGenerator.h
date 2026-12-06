@@ -42,6 +42,9 @@ public:
 
     static const unsigned FEATURE_READ_SIGNED;
     static const unsigned FEATURE_READ_UNSIGNED;
+    static const unsigned FEATURE_READ_FLOAT;
+    static const unsigned FEATURE_READ_DOUBLE;
+    static const unsigned FEATURE_READ_LONG_DOUBLE;
 
     static std::string generateMatchKeyword(const char *keyword);
 

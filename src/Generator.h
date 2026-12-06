@@ -14,8 +14,6 @@
 class Generator {
 
 public:
-    static const unsigned FEATURE_CSTDLIB;
-
     Generator(const std::string &className, const StringType *stringType, const Settings &settings);
     void addTypeInclude(const std::string &includeAddress);
     void addFeature(unsigned featureBit);
