@@ -1,7 +1,7 @@
 
 //\\//\\//\\//\\//\\//\\//\\//\\//\\//\\//\\//\\//\\//
 //
-//  JSON-CPP-GEN v1.0.1 by Viktor Chlumsky (c) 2021 - 2026
+//  JSON-CPP-GEN v1.1 by Viktor Chlumsky (c) 2021 - 2026
 //  A generator of JSON parser & serializer C++ code from structure header files
 //
 //  Usage: json-cpp-gen configuration.json

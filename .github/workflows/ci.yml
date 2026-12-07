@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [ '**' ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }} (static)
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      # Fully static build against musl - runs on any Linux distribution
+      - name: Build and test (Alpine)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.22 sh -euc '
+            apk add --no-cache build-base cmake
+            cmake -S tests -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS="-static -s"
+            cmake --build build --parallel
+            ./build/json-cpp-gen-tests
+          '
+      - name: Check that binary is static
+        run: |
+          file build/json-cpp-gen/json-cpp-gen
+          file build/json-cpp-gen/json-cpp-gen | grep -Eq 'statically linked|static-pie linked'
+      - name: Check that committed generated code is up to date
+        if: matrix.arch == 'x64'
+        run: |
+          ./build/json-cpp-gen/json-cpp-gen generated-code-config.json
+          git status --porcelain -- generated
+          test -z "$(git status --porcelain -- generated)"
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="dev-${GITHUB_SHA::7}"; fi
+          tar -czf "json-cpp-gen-$VERSION-linux-${{ matrix.arch }}.tar.gz" -C build/json-cpp-gen json-cpp-gen
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: json-cpp-gen-*.tar.gz
+          if-no-files-found: error
+
+  linux-clang:
+    name: Linux Clang (tests only)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test
+        run: |
+          cmake -S tests -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build --parallel
+          ./build/json-cpp-gen-tests
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            runner: windows-latest
+          - arch: arm64
+            platform: ARM64
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+      # Runtime library is linked statically (see CMakeLists.txt) - no redistributable needed
+      - name: Build and test
+        run: |
+          cmake -S tests -B build -A ${{ matrix.platform }}
+          cmake --build build --config Release --parallel
+          ./build/Release/json-cpp-gen-tests.exe
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="dev-${GITHUB_SHA::7}"; fi
+          pwsh -NoProfile -Command "Compress-Archive -Path 'build/json-cpp-gen/Release/json-cpp-gen.exe' -DestinationPath 'json-cpp-gen-$VERSION-win-${{ matrix.arch }}.zip'"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win-${{ matrix.arch }}
+          path: json-cpp-gen-*.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS (universal)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      # Single binary for both Apple Silicon and Intel
+      - name: Build and test
+        run: |
+          cmake -S tests -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+          cmake --build build --parallel
+          ./build/json-cpp-gen-tests
+          strip build/json-cpp-gen/json-cpp-gen
+          lipo -info build/json-cpp-gen/json-cpp-gen
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="dev-${GITHUB_SHA::7}"; fi
+          tar -czf "json-cpp-gen-$VERSION-macos-universal.tar.gz" -C build/json-cpp-gen json-cpp-gen
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: json-cpp-gen-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ linux, linux-clang, windows, macos ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --generate-notes

@@ -44,7 +44,9 @@ data is read directly from / to the input structures.
 
 ## How to use
 
-To build the program, simply use the provided [CMake file](CMakeLists.txt).
+Prebuilt binaries for Windows, Linux (any distribution), and macOS
+are available on the [Releases](https://github.com/Chlumsky/json-cpp-gen/releases) page.
+To build the program yourself, simply use the provided [CMake file](CMakeLists.txt).
 JSON-CPP-gen has no dependencies besides the C++ standard library.
 
 To run the program, you must provide a JSON configuration file
