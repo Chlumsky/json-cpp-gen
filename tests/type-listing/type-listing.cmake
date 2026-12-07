@@ -1,0 +1,6 @@
+set(INPUTS_PATH ${CMAKE_CURRENT_LIST_DIR}/)
+set(GEN_OUT_PATH ${GEN_ROOT}/type-listing/)
+set(INPUTS_LIST ${INPUTS_PATH}structures.h)
+list(APPEND TEST_FILES ${INPUTS_PATH}type-listing.cpp)
+set_source_files_properties(${INPUTS_PATH}type-listing.cpp PROPERTIES COMPILE_DEFINITIONS "TYPE_LISTING_PATH=\"${GEN_OUT_PATH}TypeListing.json\"")
+include(${CMAKE_CURRENT_LIST_DIR}/../setup-case.cmake)

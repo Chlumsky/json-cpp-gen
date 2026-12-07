@@ -32,6 +32,7 @@ public:
     inline const Settings &settings() const { return mSettings; }
     std::string jsonName(const Type *parentType, const std::string &name, const Type *origin = nullptr) const;
 
+    static std::string jsonName(const std::map<std::string, std::string> &nameAliases, const Type *parentType, const std::string &name, const Type *origin = nullptr);
     static const std::string &cppName(const AliasedNames &aliasedNames, const std::string &jsonName);
     static std::string safeName(const std::string &name);
     static std::string charLiteral(char c);

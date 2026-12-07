@@ -189,6 +189,7 @@ struct Configuration {
 
     std::vector<GeneratorDef> parsers;
     std::vector<GeneratorDef> serializers;
+    std::string typeListingOutput;
 
     std::string stringType = "std::string";
     std::map<std::string, std::string> typeAliases;

@@ -39,6 +39,7 @@
         "headerOutput": "generated/ExampleSerializer.h",
         "sourceOutput": "generated/ExampleSerializer.cpp"
     } ],
+    "typeListingOutput": "generated/types.json",
     "stringType": "std::string",
     "typeAliases": {
         "String": "std::string"

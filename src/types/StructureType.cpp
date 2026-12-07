@@ -235,7 +235,7 @@ const Type *StructureType::findMember(const std::string &name) const {
 }
 
 int StructureType::compile(TemplateInstanceCache *instanceCache) {
-    bool membersFinal = baseTypes.empty();
+    bool membersFinal = unresolvedBaseTypeIndex == baseTypes.size();
     for (Member &member : orderedMembers) {
         if (member.type->isIncomplete())
             membersFinal = false;
@@ -249,17 +249,17 @@ int StructureType::compile(TemplateInstanceCache *instanceCache) {
     }
     if (membersFinal)
         return 0;
-    for (const Type *baseType : baseTypes) {
-        if (const StructureType *baseStructType = baseType->structureType()) {
-            if (!baseStructType->baseTypes.empty())
+    for (size_t i = unresolvedBaseTypeIndex; i < baseTypes.size(); ++i) {
+        if (const StructureType *baseStructType = baseTypes[i]->structureType()) {
+            if (baseStructType->unresolvedBaseTypeIndex < baseStructType->baseTypes.size())
                 return BASE_DEPENDENCY_FLAG;
         }
     }
     // Find members inherited from more than one base
-    if (baseTypes.size() > 1) {
+    if (baseTypes.size()-unresolvedBaseTypeIndex > 1) {
         std::set<std::string> baseMembers;
-        for (const Type *baseType : baseTypes) {
-            if (const StructureType *baseStructType = baseType->structureType()) {
+        for (size_t i = unresolvedBaseTypeIndex; i < baseTypes.size(); ++i) {
+            if (const StructureType *baseStructType = baseTypes[i]->structureType()) {
                 for (const Member &baseMember : baseStructType->orderedMembers) {
                     size_t namespaceEnd = baseMember.name.find_last_of(':');
                     std::string unqualifiedName = namespaceEnd == std::string::npos ? baseMember.name : baseMember.name.substr(namespaceEnd+1);
@@ -271,8 +271,8 @@ int StructureType::compile(TemplateInstanceCache *instanceCache) {
     }
     // Add members of base types
     std::vector<Member> fullOrderedMembers;
-    for (const Type *baseType : baseTypes) {
-        if (const StructureType *baseStructType = baseType->structureType()) {
+    for (size_t i = unresolvedBaseTypeIndex; i < baseTypes.size(); ++i) {
+        if (const StructureType *baseStructType = baseTypes[i]->structureType()) {
             for (const Member &baseMember : baseStructType->orderedMembers) {
                 if (!baseMember.type->isIncomplete()) {
                     const Type *actualBaseMemberType = baseMember.type->actualType(instanceCache);
@@ -294,6 +294,6 @@ int StructureType::compile(TemplateInstanceCache *instanceCache) {
     for (const Member &member : fullOrderedMembers)
         members.insert(std::make_pair(member.name, member.type));
     orderedMembers = std::move(fullOrderedMembers);
-    baseTypes.clear();
+    unresolvedBaseTypeIndex = baseTypes.size();
     return CHANGE_FLAG;
 }

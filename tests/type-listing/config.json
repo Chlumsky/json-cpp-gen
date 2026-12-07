@@ -1,0 +1,29 @@
+{
+    "inputs": [
+        "@INPUTS_PATH@structures.h",
+        "@INPUTS_PATH@../../src/TypeListing.h"
+    ],
+    "nameAliases": {
+        "type_listing::Color::RED": "red",
+        "id": "ID",
+        "type_listing::Base::name": "baseName",
+        "flag": "FLAG"
+    },
+    "parsers": [ {
+        "name": "type_listing::Parser",
+        "types": [
+            "TypeListing"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Parser.h",
+        "sourceOutput": "@GEN_OUT_PATH@Parser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "type_listing::Serializer",
+        "types": [
+            "type_listing::Base"
+        ],
+        "headerOutput": "@GEN_OUT_PATH@Serializer.h",
+        "sourceOutput": "@GEN_OUT_PATH@Serializer.cpp"
+    } ],
+    "typeListingOutput": "@GEN_OUT_PATH@TypeListing.json"
+}

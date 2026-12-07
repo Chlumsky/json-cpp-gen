@@ -1383,6 +1383,12 @@ void ConfigurationParser::parseConfiguration(Configuration &value) {
                     continue;
                 }
                 break;
+            case 17:
+                if (buffer == "typeListingOutput") {
+                    parseStdString(value.typeListingOutput);
+                    continue;
+                }
+                break;
             case 18:
                 if (buffer == "signedIntegerTypes") {
                     parseStdVectorStdString(value.signedIntegerTypes);

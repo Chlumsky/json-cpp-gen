@@ -30,6 +30,7 @@ public:
     SymbolPtr establishNamespace(QualifiedName::Ref name);
     SymbolPtr findSymbol(QualifiedName::Ref name, bool localOnly) const;
     int compileTypes(TemplateInstanceCache *templateInstanceCache, int stopMask = 0, const Type **stoppingType = nullptr);
+    inline const std::map<std::string, SymbolPtr> &localSymbols() const { return symbols; }
 
     std::string dump(int indent = 0) const;
 

@@ -23,6 +23,7 @@ include(header-syntax/header-syntax.cmake)
 include(name-collisions/name-collisions.cmake)
 include(config-chaining/config-chaining.cmake)
 include(name-aliases/name-aliases.cmake)
+include(type-listing/type-listing.cmake)
 
 list(APPEND TEST_FILES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 

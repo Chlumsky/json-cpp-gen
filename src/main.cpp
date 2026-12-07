@@ -30,7 +30,9 @@
 #include "HeaderParser.h"
 #include "ParserGenerator.h"
 #include "SerializerGenerator.h"
+#include "type-listing.h"
 #include "../generated/ConfigurationParser.h"
+#include "../generated/TypeListingSerializer.h"
 
 #define PROGRAM_NAME "json-cpp-gen"
 #ifdef _WIN32
@@ -139,6 +141,7 @@ static void rebaseConfigPaths(Configuration &config, const AbsPath &filePath, co
             rebasePath(generatorDef.sourceOutput, filePath, rootPath);
         }
     }
+    rebasePath(config.typeListingOutput, filePath, rootPath);
 }
 
 template <typename T>
@@ -185,6 +188,7 @@ static bool loadConfiguration(Configuration &config, const AbsPath &filePath, co
     config = Configuration();
     config.settings = base.settings;
     config.stringType = base.stringType;
+    config.typeListingOutput = base.typeListingOutput;
     ConfigurationParser::parse(config, configString.c_str());
 
     // Lists and maps now only contain this file's entries, so base entries are added in front
@@ -226,7 +230,7 @@ int main(int argc, const char *const *argv) {
             return -1;
     }
 
-    if (config.parsers.empty() && config.serializers.empty()) {
+    if (config.parsers.empty() && config.serializers.empty() && config.typeListingOutput.empty()) {
         fputs("No output requested\n", stderr);
         return 0;
     }
@@ -448,6 +452,16 @@ int main(int argc, const char *const *argv) {
         }
         if (!serializerDef.sourceOutput.empty() && !writeTextFile(source, sourcePath.cStr(), config.settings.cppLineEndings)) {
             fprintf(stderr, "Error: Failed to write output source file '%s'\n", serializerDef.sourceOutput.c_str());
+            return -1;
+        }
+    }
+
+    // OUTPUT TYPE LISTING
+    if (!config.typeListingOutput.empty()) {
+        std::string typeListingJson;
+        TypeListingSerializer::serialize(typeListingJson, listTypes(typeSet.root(), config.nameAliases));
+        if (!writeTextFile(typeListingJson, (configPath+config.typeListingOutput).cStr(), config.settings.cppLineEndings)) {
+            fprintf(stderr, "Error: Failed to write type listing file '%s'\n", config.typeListingOutput.c_str());
             return -1;
         }
     }

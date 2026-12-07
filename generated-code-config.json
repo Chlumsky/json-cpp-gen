@@ -1,7 +1,8 @@
 {
     "inputs": [
         "src/NameFormat.h",
-        "src/Configuration.h"
+        "src/Configuration.h",
+        "src/TypeListing.h"
     ],
     "includes": [
         "<string>"
@@ -22,7 +23,24 @@
         "types": [
             "Configuration"
         ],
+        "replacementIncludes": [
+            "<string>",
+            "src/NameFormat.h",
+            "src/Configuration.h"
+        ],
         "headerOutput": "generated/ConfigurationParser.h",
         "sourceOutput": "generated/ConfigurationParser.cpp"
+    } ],
+    "serializers": [ {
+        "name": "TypeListingSerializer",
+        "types": [
+            "TypeListing"
+        ],
+        "replacementIncludes": [
+            "<string>",
+            "src/TypeListing.h"
+        ],
+        "headerOutput": "generated/TypeListingSerializer.h",
+        "sourceOutput": "generated/TypeListingSerializer.cpp"
     } ]
 }

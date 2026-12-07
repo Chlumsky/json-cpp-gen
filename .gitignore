@@ -3,4 +3,5 @@ linux_build/
 cmake-gen.bat
 install.bat
 cmake-gen.sh
+/generate-code.bat
 /generate-configuration-parser.bat

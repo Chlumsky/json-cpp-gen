@@ -44,6 +44,10 @@ void Generator::resolveVirtualTypename(const Type *type, const Type *parentType,
 }
 
 std::string Generator::jsonName(const Type *parentType, const std::string &name, const Type *origin) const {
+    return jsonName(nameAliases, parentType, name, origin);
+}
+
+std::string Generator::jsonName(const std::map<std::string, std::string> &nameAliases, const Type *parentType, const std::string &name, const Type *origin) {
     if (!nameAliases.empty()) {
         // Lookup order: ParentType::name, DeclaringBaseType::name, name
         std::map<std::string, std::string>::const_iterator it = nameAliases.find(parentType->name().body()+"::"+name);

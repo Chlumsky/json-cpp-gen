@@ -85,8 +85,12 @@ since they are empty or equal to the default value.
 Even `parsers` or `serializers` could be omitted if you only needed one of the two.
 Additionally, custom string and container data types can be defined
 in the configuration file - see [below](#Custom-types).
-Another example is the [configuration file](configuration-parser-config.json)
-for the [`ConfigurationParser`](generated/ConfigurationParser.h) class.
+Another example is the [configuration file](generated-code-config.json)
+for the [`ConfigurationParser`](generated/ConfigurationParser.h)
+and [`TypeListingSerializer`](generated/TypeListingSerializer.h) classes.
+
+Additionally, `"typeListingOutput": "types.json"` outputs a [listing](src/TypeListing.h)
+of all parsed structures (their members' names, JSON names, and types) and enumerations as a JSON file.
 
 ## Features
 
