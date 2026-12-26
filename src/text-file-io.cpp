@@ -5,12 +5,15 @@
 
 bool readTextFile(std::string &fileContents, const char *filename) {
     if (FILE *f = fopen(filename, "rb")) {
-        fseek(f, 0, SEEK_END);
-        size_t fileSize = ftell(f);
-        rewind(f);
-        fileContents.resize(fileSize);
-        bool success = fread(&fileContents[0], 1, fileSize, f) == fileSize;
+        fileContents.clear();
+        char buffer[4096];
+        while (size_t length = fread(buffer, 1, sizeof(buffer), f))
+            fileContents.append(buffer, length);
+        bool success = !ferror(f); // reports an error e.g. if filename is a directory
         fclose(f);
+        // Skip UTF-8 byte order mark
+        if (!fileContents.compare(0, 3, "\xef\xbb\xbf"))
+            fileContents.erase(0, 3);
         return success;
     }
     return false;

@@ -27,6 +27,7 @@ TypeSet::TypeSet() : rootNamespace(new Namespace(Namespace::ROOT)) {
     addBasicType("unsigned short", BasicType::UNSIGNED_SHORT);
     addBasicType("unsigned short int", BasicType::UNSIGNED_SHORT);
     addBasicType("int", BasicType::INT);
+    addBasicType("signed", BasicType::INT);
     addBasicType("signed int", BasicType::INT);
     addBasicType("unsigned", BasicType::UNSIGNED_INT);
     addBasicType("unsigned int", BasicType::UNSIGNED_INT);

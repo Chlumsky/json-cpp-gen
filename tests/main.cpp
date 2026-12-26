@@ -19,6 +19,8 @@ void test_name_collisions();
 void test_config_chaining();
 void test_name_aliases();
 void test_type_listing();
+void test_optional_values();
+void test_error_cases();
 
 int main() {
     test_basic_case();
@@ -37,6 +39,8 @@ int main() {
     test_config_chaining();
     test_name_aliases();
     test_type_listing();
+    test_optional_values();
+    test_error_cases();
     if (testFailures)
         fprintf(stderr, "\nTESTS FAILED %d TIMES!\n", testFailures);
     else

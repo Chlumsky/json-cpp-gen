@@ -24,6 +24,8 @@ include(name-collisions/name-collisions.cmake)
 include(config-chaining/config-chaining.cmake)
 include(name-aliases/name-aliases.cmake)
 include(type-listing/type-listing.cmake)
+include(optional-values/optional-values.cmake)
+include(error-cases/error-cases.cmake)
 
 list(APPEND TEST_FILES ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 

@@ -1,0 +1,9 @@
+﻿{
+    "inputs": [ "@INPUTS_PATH@byte-order-mark.h" ],
+    "parsers": [ {
+        "name": "EmptyParser",
+        "types": [ "Existing" ],
+        "headerOutput": "EmptyParser.h",
+        "sourceOutput": "EmptyParser.cpp"
+    } ]
+}

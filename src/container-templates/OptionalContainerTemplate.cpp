@@ -16,7 +16,7 @@ static OptionalContainerAPI stdOptionalAPI() {
 static OptionalContainerAPI stdSmartPtrAPI() {
     OptionalContainerAPI api;
     api.clear = "$S.reset()";
-    api.refInitialized = "($S.reset(new $T), *$S)";
+    api.refInitialized = "($S.reset(new $T()), *$S)";
     api.hasValue = "$S.get()";
     api.getValue = "*$S";
     return api;

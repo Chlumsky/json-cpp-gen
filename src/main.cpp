@@ -374,6 +374,8 @@ int main(int argc, const char *const *argv) {
         config.includes.push_back("<string>");
     }
 
+    bool typesMissing = false;
+
     // OUTPUT PARSERS
     for (const Configuration::GeneratorDef &parserDef : config.parsers) {
         ParserGenerator parserGen(parserDef.name, stringType, config.settings, config.nameAliases);
@@ -394,10 +396,14 @@ int main(int argc, const char *const *argv) {
                 if (const Type *type = parseType(typeSet, typeName)) {
                     if (!type->isIncomplete())
                         parserGen.generateParserFunction(type);
-                    else
+                    else {
                         fprintf(stderr, "Error: Type '%s' is incomplete, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
-                } else
+                        typesMissing = true;
+                    }
+                } else {
                     fprintf(stderr, "Error: Type '%s' not found, will not be parsed by '%s'\n", typeName.c_str(), parserDef.name.c_str());
+                    typesMissing = true;
+                }
             }
         } catch (const Generator::JsonNameCollisionError &error) {
             fprintf(stderr, "Error: JSON name \"%s\" of '%s::%s' is not unique, aborting\n", error.aliasedName.first.c_str(), error.parentType->name().body().c_str(), error.aliasedName.second.c_str());
@@ -435,10 +441,14 @@ int main(int argc, const char *const *argv) {
                 if (const Type *type = parseType(typeSet, typeName)) {
                     if (!type->isIncomplete())
                         serializerGen.generateSerializerFunction(type);
-                    else
+                    else {
                         fprintf(stderr, "Error: Type '%s' is incomplete, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
-                } else
+                        typesMissing = true;
+                    }
+                } else {
                     fprintf(stderr, "Error: Type '%s' not found, will not be serialized by '%s'\n", typeName.c_str(), serializerDef.name.c_str());
+                    typesMissing = true;
+                }
             }
         } catch (const Generator::JsonNameCollisionError &error) {
             fprintf(stderr, "Error: JSON name \"%s\" of '%s::%s' is not unique, aborting\n", error.aliasedName.first.c_str(), error.parentType->name().body().c_str(), error.aliasedName.second.c_str());
@@ -466,5 +476,5 @@ int main(int argc, const char *const *argv) {
         }
     }
 
-    return 0;
+    return typesMissing ? -1 : 0;
 }

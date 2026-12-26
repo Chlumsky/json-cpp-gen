@@ -13,7 +13,7 @@ struct Settings {
     } jsonIOMode = JsonIO::NULL_TERMINATED_STRING;
     /// Parser / serialization errors can be thrown or returned. The latter should only be used for strictly no-throw codebases.
     bool noThrow = false;
-    /// By default, not all of the JSON's syntax is checked to save performance. Enable strict syntax checking if you want to make sure that any invalid JSON file is detected.
+    /// By default, not all of the JSON's syntax is checked to save performance. Enable strict syntax checking to reject invalid JSON files.
     bool strictSyntaxCheck = false;
     /// If this is enabled, any time a JSON object is parsed into a C++ structure, but not all of its fields are present in the JSON, an error will be reported.
     bool checkMissingKeys = false;

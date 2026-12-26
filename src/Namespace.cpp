@@ -154,7 +154,8 @@ int Namespace::compileTypes(TemplateInstanceCache *templateInstanceCache, int st
                     *stoppingType = symbol.second->type.get();
                 break;
             }
-            if (symbol.second->ns && ((result |= symbol.second->ns->compileTypes(templateInstanceCache, stopMask, stoppingType))&stopMask))
+            // Namespaces with a different parent are aliases, which may even refer to this namespace, e.g. struct A { typedef A Self; };
+            if (symbol.second->ns && symbol.second->ns->parent == this && ((result |= symbol.second->ns->compileTypes(templateInstanceCache, stopMask, stoppingType))&stopMask))
                 break;
         }
     }
@@ -171,7 +172,7 @@ std::string Namespace::dump(int indent) const {
             result += "\n"+indentation+symbol.first;
             if (symbol.second->type)
                 result += ": "+symbol.second->type->name().fullName();
-            if (symbol.second->ns) {
+            if (symbol.second->ns && symbol.second->ns->parent == this) {
                 std::string subDump = symbol.second->ns->dump(indent+1);
                 if (subDump.empty())
                     result += " { }";

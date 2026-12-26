@@ -1,5 +1,5 @@
 {
-    "inputs": [ "basic-alias-cycle.h" ],
+    "inputs": [ "@INPUTS_PATH@basic-alias-cycle.h" ],
     "parsers": [ {
         "name": "EmptyParser",
         "types": [ "All" ],

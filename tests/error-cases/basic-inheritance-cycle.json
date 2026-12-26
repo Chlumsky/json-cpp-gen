@@ -1,4 +1,9 @@
 {
-    "inputs": [ "basic-inheritance-cycle.h" ],
-    "parsers": [ { } ]
+    "inputs": [ "@INPUTS_PATH@basic-inheritance-cycle.h" ],
+    "parsers": [ {
+        "name": "EmptyParser",
+        "types": [ "A" ],
+        "headerOutput": "EmptyParser.h",
+        "sourceOutput": "EmptyParser.cpp"
+    } ]
 }

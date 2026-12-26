@@ -113,9 +113,15 @@ of all parsed structures (their members' names, JSON names, and types) and enume
 - Custom JSON names of structure members and enumeration values
 - Full UTF-8 & UTF-16 support in JSON
 
-Currently **NOT** supported but planned features:
+Currently **NOT** supported:
 - Omitting specific member variables from parsing and serialization
 - Classes - currently ignored due to their data being typically private
+- `std::vector<bool>`
+- Enumerations with duplicate values (in serializers)
+- Structures with private or protected members
+- `extern "C"` blocks and inline namespaces (ignored)
+- Digit separators (`10'000`) in input files
+- On Windows, network paths and non-ASCII paths in the configuration file
 
 What will (probably) never be supported:
 - Heterogeneous JSON objects - not really representable by static stuctures

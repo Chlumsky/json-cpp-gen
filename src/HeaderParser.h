@@ -115,6 +115,7 @@ private:
     SymbolPtr tryParseType();
     SymbolPtr tryParseArrayTypeSuffix(SymbolPtr symbol);
     int parseArrayLength();
+    std::string readFundamentalTypeName();
     QualifiedName readNamespacedIdentifier();
     std::string readIdentifier();
     void skipLine(bool ignoreComments);

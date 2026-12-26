@@ -1,0 +1,14 @@
+{
+    "inputs": [  ],
+    "typeAliases": {
+        "A": "B",
+        "B": "C",
+        "C": "A"
+    },
+    "parsers": [ {
+        "name": "EmptyParser",
+        "types": [ "A" ],
+        "headerOutput": "EmptyParser.h",
+        "sourceOutput": "EmptyParser.cpp"
+    } ]
+}

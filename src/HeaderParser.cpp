@@ -1,6 +1,8 @@
 
 #include "HeaderParser.h"
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cctype>
 #include <cassert>
@@ -285,17 +287,19 @@ void HeaderParser::parseTypedef() {
     if (matchKeyword("const") || matchKeyword("volatile"))
         return skipSection();
     do {
-        skipWhitespaceAndComments();
+        skipAttributeSpecifiers();
         if (matchSymbol('*') || matchSymbol('&')) {
             skipExpression();
             continue;
         }
         QualifiedName aliasName = readNamespacedIdentifier();
         if (aliasName.isUnqualified()) {
-            if (aliasedType) {
-                if (SymbolPtr aliasedArrayType = tryParseArrayTypeSuffix(aliasedType))
-                    aliasedType = aliasedArrayType;
-                if (!curNamespace->makeLocalAlias(aliasName.prefix(), aliasedType))
+            skipAttributeSpecifiers();
+            SymbolPtr declaredType = aliasedType;
+            if (cur < end && *cur == '[')
+                declaredType = tryParseArrayTypeSuffix(aliasedType);
+            if (declaredType) {
+                if (!curNamespace->makeLocalAlias(aliasName.prefix(), declaredType))
                     throw Error::TYPE_REDEFINITION;
             } else
                 pass.unresolvedAliasEncountered();
@@ -310,10 +314,19 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
     skipAttributeSpecifiers();
     QualifiedName structName = readNamespacedIdentifier();
     skipWhitespaceAndComments();
-    // TODO struct STRUCT_API StructName { };
     const char *possibleDeclarationEnd = cur;
     if (matchKeyword("final"))
         skipWhitespaceAndComments();
+    else if (QualifiedName secondName = readNamespacedIdentifier()) {
+        skipWhitespaceAndComments();
+        if (matchKeyword("final"))
+            skipWhitespaceAndComments();
+        // If the first name is not a type, it is probably a macro, e.g. struct API StructName { };
+        if (!isClass && cur < end && (*cur == ':' || *cur == '{') && !curNamespace->findSymbol(structName, false))
+            structName = secondName;
+        else
+            cur = possibleDeclarationEnd;
+    }
     if (!(cur < end && (*cur == ';' || *cur == ':' || *cur == '{'))) {
         // Actually not a structure declaration/definition but a variable
         // Rewind cur because "final" is actually variable name
@@ -466,16 +479,23 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
         skipWhitespaceAndComments();
         if (memberBaseType && !(matchKeyword("const") || matchKeyword("volatile") || matchKeyword("operator"))) {
             do {
-                skipWhitespaceAndComments();
-                if (matchSymbol('*') || matchSymbol('&')) {
-                    skipExpression();
-                    continue;
+                skipAttributeSpecifiers();
+                // Pointers and references are not supported but must be parsed in order to tell variables and functions apart
+                bool refOrPtr = false;
+                while (matchSymbol('*') || matchSymbol('&') || (refOrPtr && (matchKeyword("const") || matchKeyword("volatile")))) {
+                    refOrPtr = true;
+                    skipWhitespaceAndComments();
                 }
+                if (matchKeyword("operator"))
+                    break;
                 std::string memberName = readIdentifier();
+                // If followed by another name, it is not the member's name but a qualifier, e.g. __restrict
+                if (refOrPtr && (skipWhitespaceAndComments(), memberName.empty() || (cur < end && isInitialNameChar(*cur))))
+                    skipExpression();
                 if (!memberName.empty()) {
                     skipAttributeSpecifiers();
                     const Type *memberType = symbolType(tryParseArrayTypeSuffix(memberBaseTypeSymbol));
-                    skipWhitespaceAndComments();
+                    skipAttributeSpecifiers();
                     if (matchSymbol('=')) {
                         skipExpression();
                         skipWhitespaceAndComments();
@@ -483,7 +503,7 @@ SymbolPtr HeaderParser::parseStruct(bool isClass) {
                         skipBlock(ANY_BRACES_EXCEPT_ANGLED);
                         skipWhitespaceAndComments();
                     }
-                    if (memberType && cur < end && (*cur == ';' || *cur == ',')) {
+                    if (memberType && !refOrPtr && cur < end && (*cur == ';' || *cur == ',')) {
                         if (!structType->addMember(memberType, memberName))
                             throw Error::DUPLICATE_STRUCT_MEMBER;
                     }
@@ -569,34 +589,15 @@ SymbolPtr HeaderParser::parseType() {
     const char *orig = cur;
     skipWhitespaceAndComments();
     if (cur < end && (isInitialNameChar(*cur) || *cur == ':')) {
+        std::string fundamentalTypeName = readFundamentalTypeName();
+        if (!fundamentalTypeName.empty())
+            return typeSet->root().findLocalSymbol(fundamentalTypeName);
         QualifiedName typeName = readNamespacedIdentifier();
         if (!typeName)
             return nullptr;
         const char *prev = cur;
         skipWhitespaceAndComments();
-        // Special case: multi-word fundamental types
-        if (typeName.isUnqualified() && (typeName.prefix().string() == "signed" || typeName.prefix().string() == "unsigned" || typeName.prefix().string() == "short" || typeName.prefix().string() == "long")) {
-            std::string multiWordTypeName = typeName.prefix().string();
-            const char *kwStart = cur;
-            if (matchKeyword("short") || matchKeyword("long")) { // Possible 3 word type?
-                multiWordTypeName += " "+std::string(kwStart, cur);
-                prev = cur;
-                skipWhitespaceAndComments();
-                kwStart = cur;
-            }
-            if (matchKeyword("short") || matchKeyword("long")) { // 4 word type??? (unsigned long long int)
-                multiWordTypeName += " "+std::string(kwStart, cur);
-                prev = cur;
-                skipWhitespaceAndComments();
-                kwStart = cur;
-            }
-            if (matchKeyword("int") || matchKeyword("char") || matchKeyword("double") || matchKeyword("float")) {
-                multiWordTypeName += " "+std::string(kwStart, cur);
-                prev = cur;
-            }
-            cur = prev;
-            return typeSet->root().findLocalSymbol(multiWordTypeName);
-        } else if (matchSymbol('<')) { // Template type
+        if (matchSymbol('<')) { // Template type
             skipWhitespaceAndComments();
             const Type *elementType = nullptr;
             // regular container
@@ -721,11 +722,47 @@ int HeaderParser::parseArrayLength() {
         do {
             number.push_back(*cur++);
         } while (cur < end && isNameChar(*cur)); // isNameChar because of literal suffixes
+        if (number.size() > 2 && number[0] == '0' && (number[1] == 'b' || number[1] == 'B'))
+            return (int) strtol(number.c_str()+2, nullptr, 2);
         int arrayLength = 0;
         if (sscanf(number.c_str(), "%i", &arrayLength) == 1)
             return arrayLength;
     }
     throw Error::INVALID_ARRAY_SYNTAX;
+}
+
+// Reads a fundamental type composed of any number of keywords in any order, e.g. long unsigned int, and returns its name with normalized order (unsigned long int)
+std::string HeaderParser::readFundamentalTypeName() {
+    std::string signedness, length, base;
+    const char *prev = cur;
+    while (true) {
+        const char *keywordStart = cur;
+        std::string *part = nullptr;
+        if (matchKeyword("signed") || matchKeyword("unsigned"))
+            part = &signedness;
+        else if (matchKeyword("short") || matchKeyword("long"))
+            part = &length;
+        else if (matchKeyword("char") || matchKeyword("int") || matchKeyword("float") || matchKeyword("double"))
+            part = &base;
+        // Not supported but must not be mistaken for the name of the variable or alias
+        else if (matchKeyword("__int8") || matchKeyword("__int16") || matchKeyword("__int32") || matchKeyword("__int64") || matchKeyword("__int128"))
+            part = &base;
+        else
+            break;
+        if (!part->empty())
+            part->push_back(' ');
+        part->append(keywordStart, cur);
+        prev = cur;
+        skipWhitespaceAndComments();
+    }
+    cur = prev;
+    std::string typeName = signedness;
+    for (const std::string *part : { &length, &base }) {
+        if (!(typeName.empty() || part->empty()))
+            typeName.push_back(' ');
+        typeName += *part;
+    }
+    return typeName;
 }
 
 QualifiedName HeaderParser::readNamespacedIdentifier() {
@@ -770,8 +807,10 @@ std::string HeaderParser::readIdentifier() {
 
 void HeaderParser::skipLine(bool ignoreComments) {
     bool escaped = false;
+    char quote = '\0'; // non-zero within string or character literal
     while (cur < end) {
-        switch (*cur++) {
+        char c = *cur++;
+        switch (c) {
             case '\n':
                 if (!escaped)
                     return;
@@ -781,15 +820,27 @@ void HeaderParser::skipLine(bool ignoreComments) {
                 // fallthrough
             case ' ': case '\t': case '\r':
                 break;
+            case '"': case '\'':
+                if (quote == c)
+                    quote = '\0';
+                else if (!quote && !(c == '\'' && isNameChar(cur[-2]))) // Not an apostrophe within a word or number
+                    quote = c;
+                escaped = false;
+                break;
             case '/':
-                if (!ignoreComments && cur < end && *cur == '*') {
-                    --cur;
-                    skipComment();
+                if (!ignoreComments && !quote && cur < end) {
+                    if (*cur == '*') {
+                        --cur;
+                        skipComment();
+                    } else if (*cur == '/') // The rest of the line is a comment
+                        ignoreComments = true;
                 }
                 escaped = false;
                 break;
             case '\\':
                 escaped = true;
+                if (quote && cur < end && (*cur == quote || *cur == '\\')) // Escape sequence
+                    escaped = *cur++ == '\\';
         }
     }
 }
@@ -880,9 +931,9 @@ bool HeaderParser::skipStringLiteral() {
     return true;
 }
 
-// Skips attribute specifier sequence, e.g. [[deprecated]] alignas(16)
+// Skips attribute specifier sequence, e.g. [[deprecated]] alignas(16) __attribute__((aligned(16)))
 void HeaderParser::skipAttributeSpecifiers() {
-    while (skipWhitespaceAndComments(), ((cur+1 < end && cur[0] == '[' && cur[1] == '[') || (matchKeyword("alignas") && (skipWhitespaceAndComments(), true))))
+    while (skipWhitespaceAndComments(), ((cur+1 < end && cur[0] == '[' && cur[1] == '[') || ((matchKeyword("alignas") || matchKeyword("__attribute__") || matchKeyword("__declspec")) && (skipWhitespaceAndComments(), true))))
         skipBlock(ANY_BRACES_EXCEPT_ANGLED);
 }
 
